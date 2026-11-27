@@ -15,7 +15,7 @@ const spellings={
   flag:'fleg',review:'rivyu',kpi:'kapei',cut:'kat',budget:'bajet',
   headcount:'hedkaunt',freeze:'friiz',resign:'rizain',handover:'hendover',
   standby:'stendbai',weekend:'wiken',overtime:'overtaim',invite:'invait',
-  google:'gugel',meet:'miit',hrd:'haerde',
+  google:'gugel',meet:'miit',hrd:'haerde',chat:'cet','chat-nya':'cetnya','di-chat':'dicet',
 };
 const cachedTracks=new WeakMap();
 const smooth=x=>{const p=clamp(x);return p*p*(3-2*p);};

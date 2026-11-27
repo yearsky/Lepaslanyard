@@ -13,11 +13,13 @@ Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, 
 
 3. Buka <http://localhost:8000>. Chrome atau Edge desktop direkomendasikan. Browser perlu mendukung WebGL 2. Studio menggunakan file lokal dari `vendor/` dan tetap berjalan tanpa Internet, npm, dan Blender.
 
-## VO demo Episode 01
+## VO demo Episode 01 dan 02
 
-Episode 01 memuat delapan klip dialog Indonesia. Arif dibawakan oleh **Bangnik - Indonesia** dengan pembawaan percakapan, Bima oleh **Aldo** dengan penyampaian antusias, dan Damar oleh **Baron** dengan nada yang tenang dan lebih berat. Dialog dibuat lewat ElevenLabs TTS. Whisper base dipakai untuk transkripsi dan perkiraan waktu highlight kata, dengan interpolasi saat ejaan dialog tidak cocok dengan transkripsi. Tempatkan aset di folder `vo/episode-01/` untuk pemutaran dan ekspor offline.
+Episode 01 memuat delapan klip dialog Indonesia dari ElevenLabs TTS. Arif dibawakan oleh **Bangnik - Indonesia**, Bima oleh **Aldo**, dan Damar oleh **Baron**. Asetnya tersimpan di `vo/episode-01/`.
 
-Kontrol **VO demo 3 karakter** aktif secara default pada Episode 01. Bentuk mulut VO demo mengikuti perkiraan bunyi per kata, termasuk vokal panjang dan penutupan bibir pada M/B/P. Analisis level VO pada posisi timeline mengatur bukaan rahang dan menutup bibir saat jeda. Upload audio per dialog menggantikan klip demo atau master untuk shot itu. Upload master menggantikan seluruh kumpulan klip demo. VO yang diunggah memakai lip-sync berbasis analisis audio. Nonaktifkan checkbox untuk kembali ke animasi berbasis teks pada shot yang belum punya upload. Waktu subtitle pilot mengikuti VO demo dan bisa diubah lewat `wordTimings` jika kamu merekam ulang.
+Episode 02 memuat tujuh klip dialog dengan tiga suara Indonesia pengganti dari Pocket TTS Indonesian. Dua shot reaksi memainkan SFX. Studio memuat MP3 dari `vo/episode-02/` untuk pemutaran dan ekspor offline. [Pocket TTS Indonesian, CC BY 4.0](https://huggingface.co/anak10thn/pocket-tts-indonesian) · [Common Voice Indonesia, CC0](https://commonvoice.mozilla.org/) · [Google FLEURS, CC BY 4.0](https://huggingface.co/datasets/google/fleurs)
+
+Kontrol **VO demo 3 karakter** aktif secara default di kedua episode. Waktu perkiraan dari transkripsi Whisper mengatur sorotan kata pada subtitle dan bentuk mulut, termasuk vokal panjang dan penutupan bibir pada M/B/P. Analisis level VO pada posisi timeline mengatur bukaan rahang dan menutup bibir saat jeda. Upload audio per dialog menggantikan klip demo atau master untuk shot itu. Upload master menggantikan seluruh kumpulan klip demo. VO yang diunggah memakai lip-sync berbasis analisis audio. Nonaktifkan checkbox untuk kembali ke animasi berbasis teks pada shot yang belum punya upload.
 
 Seusai “HRD”, **chakszzz** terdengar pada detik 38,30 dan kamera mundur dari close-up Damar ke wide ketiga karakter selama 1,28 detik. Mereka tertawa kecil dalam reaksi dua detik ini. BGM kembali saat Arif mulai closing pada detik 40,30. Kamera bertahan di wide, lalu gambar dan audio perlahan meredup di akhir.
 
