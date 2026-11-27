@@ -1,0 +1,16 @@
+{
+  "title": "Revisi dikit",
+  "scene": "trotoar",
+  "duration": 40,
+  "shots": [
+    {"id":"01","start":0,"end":4.5,"speaker":"arif","camera":"cam_arif","cameraEffect":"slow_push","expression":"Lelah","headMotion":"tired_shake","bodyGesture":"tired_explain","sfx":"none","text":"Lu pernah nggak, jam lima lima delapan... laptop udah mau ditutup, tas udah di bahu, terus bunyi 'ting' di grup kantor?"},
+    {"id":"02","start":4.5,"end":7.5,"speaker":"bima","camera":"cam_bima","cameraEffect":"slow_push","expression":"Antusias","headMotion":"eager_nod","bodyGesture":"eager_lean","sfx":"ding","text":"Oh, info gajian maju ya, Bang?"},
+    {"id":"03","start":7.5,"end":12.2,"speaker":"arif","camera":"cam_arif","cameraEffect":"punch_zoom","effectAt":1.5,"expression":"Sarkas","headMotion":"sarcastic_tilt","bodyGesture":"sarcastic_quotes","sfx":"vine_boom","text":"Bukan. Chat-nya cuma satu kalimat: 'Mas, izin revisi dikit ya... buat besok pagi jam delapan.'"},
+    {"id":"04","start":12.2,"end":13.5,"speaker":"damar","camera":"cam_damar","cameraEffect":"punch_zoom","effectAt":0.0,"expression":"KetawaSinis","headMotion":"still","bodyGesture":"laugh_chuckle","sfx":"laugh_chuckle","text":""},
+    {"id":"05","start":13.5,"end":19.2,"speaker":"damar","camera":"cam_damar","cameraEffect":"punch_zoom","effectAt":3.6,"expression":"Skeptis","headMotion":"deadpan_turn","bodyGesture":"deadpan_chill","sfx":"pop_accent","text":"Dalam kamus kantor, kata 'revisi dikit' jam enam sore itu artinya cuma satu: lu disuruh bikin ulang dari halaman satu... sambil senyum."},
+    {"id":"06","start":19.2,"end":24.8,"speaker":"bima","camera":"cam_bima","cameraEffect":"slow_push","expression":"Antusias","headMotion":"eager_nod","bodyGesture":"eager_lean","sfx":"question_boing","text":"Eh tapi tadi gue dapet chat gitu juga, Bang! Langsung gue bales 'Siap Kak, meluncur!' biar kelihatan responsif..."},
+    {"id":"07","start":24.8,"end":26.0,"speaker":"arif","camera":"cam_arif","cameraEffect":"micro_shake","expression":"Kaget","headMotion":"still","bodyGesture":"shock_freeze","sfx":"record_scratch","text":""},
+    {"id":"08","start":26.0,"end":33.2,"speaker":"damar","camera":"cam_damar","cameraEffect":"punch_zoom","effectAt":4.5,"expression":"Skeptis","headMotion":"deadpan_turn","bodyGesture":"deadpan_chill","sfx":"vine_boom","text":"Selamat ya, Bim. Lu baru aja mendaftarkan diri jadi orang pertama yang bakal di-chat tiap malam Minggu."},
+    {"id":"09","start":33.2,"end":40.0,"speaker":"arif","camera":"cam_wide","cameraEffect":"slow_push","expression":"KetawaGetir","reactions":{"arif":"KetawaGetir","damar":"Skeptis","bima":"Kaget"},"reactionGestures":{"bima":"shock_freeze"},"headMotion":"tired_shake","bodyGesture":"tired_explain","sfx":"outro_chime","text":"Rekor chat 'revisi dikit' paling nggak tahu diri yang pernah masuk ke lu jam berapa? Drop di komen."}
+  ]
+}

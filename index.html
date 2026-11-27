@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Studio Produksi Video Vertikal · @lepaslanyard</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./studio.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M8 5h16v23H8zM12 10h8m-8 4h5m-5 9 8-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <div><p>@lepaslanyard</p><h1>Studio Produksi Video Vertikal</h1></div>
+    </div>
+    <div class="spec"><span>1080 × 1920</span><span>30 fps</span></div>
+  </header>
+  <main>
+    <aside class="panel timeline" aria-label="Timeline episode">
+      <div class="panel-heading"><p class="eyebrow">EPISODE</p><h2 id="episode-title">Memuat pilot…</h2><p id="episode-meta" class="muted"></p></div>
+      <div class="toolbar episode-picker" role="group" aria-label="Episode bawaan">
+        <button type="button" data-episode="pilot-01.json" aria-pressed="false">Episode 01 — Warkop</button>
+        <button type="button" data-episode="episode-02.json" aria-pressed="false">Episode 02 — Trotoar</button>
+      </div>
+      <div class="toolbar">
+        <label class="button secondary file-picker">Muat JSON<input type="file" accept=".json,application/json" id="episode-file"></label>
+        <button type="button" id="edit" class="secondary">Edit Timeline</button>
+      </div>
+      <ol id="shots"></ol>
+    </aside>
+    <section class="preview panel" aria-label="Preview vertikal">
+      <div class="preview-toolbar">
+        <span class="eyebrow" id="shot-caption">PREVIEW</span>
+        <label class="select-wrap"><span class="sr-only">Kamera pratinjau</span><select id="camera">
+          <option value="">Kamera timeline</option>
+          <option value="cam_arif">Arif</option><option value="cam_bima">Bima</option>
+          <option value="cam_damar">Damar</option><option value="cam_wide">Wide</option>
+        </select></label>
+      </div>
+      <div class="frame-wrap">
+        <div class="frame" id="frame">
+          <canvas id="video" width="540" height="960" aria-label="Pratinjau animasi 9 banding 16"></canvas>
+          <div id="safe" class="safe" aria-hidden="true" hidden><span>SAFE ZONE</span></div>
+          <p id="loading" role="status">Memuat set dan tiga karakter…</p>
+        </div>
+      </div>
+      <div class="transport">
+        <button type="button" id="play" class="primary play" disabled>Putar</button>
+        <span id="time" class="time">0.0 s / 47.5 s</span>
+        <input id="seek" type="range" min="0" max="47.46" value="0" step=".01" aria-label="Posisi timeline" disabled>
+      </div>
+    </section>
+    <aside class="panel output" aria-label="Audio dan ekspor">
+      <div class="panel-heading"><p class="eyebrow">PRODUKSI</p><h2>Audio &amp; ekspor</h2></div>
+      <section class="settings" aria-labelledby="audio-title">
+        <h3 id="audio-title">Voice-over</h3>
+        <div class="toggles" id="demo-voice-controls" hidden>
+          <label>VO demo 3 karakter <input type="checkbox" id="demo-voice" checked></label>
+        </div>
+        <div class="upload">
+          <span>Audio master</span>
+          <label class="button secondary file-picker">Pilih audio<input type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" id="master-file"></label>
+          <p id="master-info" class="muted">Belum ada file</p>
+          <button type="button" class="remove" id="master-remove" hidden>Hapus</button>
+        </div>
+        <div class="upload">
+          <label for="line-audio">Audio per dialog</label>
+          <select id="line-audio" aria-label="Pilih dialog untuk audio"></select>
+          <label class="button secondary file-picker">Pilih audio dialog<input type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" id="line-file"></label>
+          <p id="line-info" class="muted">Belum ada file</p>
+          <button type="button" class="remove" id="line-remove" hidden>Hapus</button>
+        </div>
+        <p class="help">File MP3 atau WAV. Audio dialog menggantikan audio master pada shot yang dipilih.</p>
+      </section>
+      <section class="settings toggles" aria-labelledby="sound-title">
+        <h3 id="sound-title">Suasana &amp; SFX</h3>
+        <label>SFX otomatis <input type="checkbox" id="sfx" checked></label>
+        <div class="upload backdrop">
+          <span>SFX ketawa</span>
+          <label class="button secondary file-picker">Upload SFX Ketawa<input type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" id="laugh-file"></label>
+          <p id="laugh-info" class="muted">Ketawa sintetis bawaan</p>
+          <button type="button" class="remove" id="laugh-reset" hidden>Ke bawaan</button>
+        </div>
+        <label for="ambience">Volume ambien malam <output id="ambience-value" for="ambience">18%</output></label>
+        <input type="range" id="ambience" min="0" max="100" value="18" aria-label="Volume ambien malam">
+        <div class="upload backdrop">
+          <span>Backsound</span>
+          <label class="button secondary file-picker">Upload BGM<input type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" id="bgm-file"></label>
+          <p id="bgm-info" class="muted">Lo-fi warkop bawaan</p>
+          <button type="button" class="remove" id="bgm-reset" hidden>Ke bawaan</button>
+        </div>
+        <label for="bgm-volume">Volume BGM <output id="bgm-value" for="bgm-volume">28%</output></label>
+        <input type="range" id="bgm-volume" min="0" max="100" value="28" aria-label="Volume BGM">
+      </section>
+      <section class="settings toggles" aria-labelledby="display-title">
+        <h3 id="display-title">Tampilan</h3>
+        <label for="scene-select">Scene preview</label>
+        <select id="scene-select">
+          <option value="">Ikuti scene episode</option>
+          <option value="warkop">Warkop</option>
+          <option value="trotoar">Trotoar</option>
+        </select>
+        <label>Subtitle <input type="checkbox" id="subtitles" checked></label>
+        <label>Safe Zone <input type="checkbox" id="safe-mode"></label>
+        <label>Slow zoom wide <input type="checkbox" id="zoom" checked></label>
+        <div class="upload backdrop">
+          <span>Backdrop Image</span>
+          <label class="button secondary file-picker">Pilih gambar<input type="file" id="backdrop-file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"></label>
+          <p id="backdrop-info" class="muted">Latar kota 3D · Warkop</p>
+          <button type="button" class="remove" id="backdrop-remove" hidden>Reset</button>
+        </div>
+      </section>
+      <div class="export-section">
+        <label class="export-mode" for="export-mode">Mode ekspor</label>
+        <select id="export-mode">
+          <option value="auto">Otomatis</option>
+          <option value="live">Rekam real-time</option>
+          <option value="fixed">Render 30 fps tetap</option>
+        </select>
+        <button id="record" type="button" class="primary record" disabled>Rekam &amp; Unduh Video 9:16</button>
+        <button id="cancel" type="button" class="secondary record" hidden>Batalkan rekaman</button>
+        <progress id="progress" value="0" max="47.46" aria-label="Progres rekaman" hidden></progress>
+        <p id="message" role="status" aria-live="polite" class="help">Ekspor mengikuti scene dan kamera episode. Durasi proses bergantung pada mode dan perangkat.</p>
+        <a id="download" class="export-link" hidden>Unduh ulang video</a>
+      </div>
+    </aside>
+  </main>
+  <dialog id="editor">
+    <form id="edit-form">
+      <div class="editor-head"><div><p class="eyebrow">EPISODE</p><h2>Edit Timeline</h2></div><button type="button" id="close-editor" class="secondary">Tutup</button></div>
+      <p class="muted">Ubah waktu, kamera, ekspresi, dan dialog di JSON. Gunakan ID shot yang sama untuk menyimpan file VO yang sudah dipilih di sesi ini.</p>
+      <textarea id="episode-source" aria-label="JSON timeline" spellcheck="false" wrap="soft"></textarea>
+      <p id="editor-error" class="error" role="alert"></p>
+      <div class="editor-actions"><button type="button" id="download-json" class="secondary">Unduh JSON</button><button type="submit" class="primary">Terapkan timeline</button></div>
+    </form>
+  </dialog>
+  <script type="module" src="./studio.mjs"></script>
+</body>
+</html>

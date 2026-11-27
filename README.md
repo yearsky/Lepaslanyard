@@ -1,0 +1,106 @@
+# Studio Produksi Video Vertikal 9:16 · @lepaslanyard
+
+Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, dan Damar. Paket ini mencakup tiga GLB ber-armature dengan pose dasar duduk, rig jari, dan 19 kontrol wajah asli. Pilot **Kita tuh keluarga** terbuka otomatis dengan sebelas shot dalam 47,46 detik. **Episode 02 — Trotoar** membuka **Revisi dikit** dengan sembilan shot dalam 40 detik.
+
+## Jalankan studio
+
+1. Ekstrak ZIP.
+2. Buka terminal di folder yang berisi `index.html`, lalu jalankan:
+
+   ```sh
+   python -m http.server 8000
+   ```
+
+3. Buka <http://localhost:8000>. Chrome atau Edge desktop direkomendasikan. Browser perlu mendukung WebGL 2. Studio menggunakan file lokal dari `vendor/` dan tetap berjalan tanpa Internet, npm, dan Blender.
+
+## VO demo Episode 01
+
+Episode 01 memuat delapan klip dialog Indonesia. Arif dibawakan oleh **Bangnik - Indonesia** dengan pembawaan percakapan, Bima oleh **Aldo** dengan penyampaian antusias, dan Damar oleh **Baron** dengan nada yang tenang dan lebih berat. Dialog dibuat lewat ElevenLabs TTS. Whisper base dipakai untuk transkripsi dan perkiraan waktu highlight kata, dengan interpolasi saat ejaan dialog tidak cocok dengan transkripsi. Tempatkan aset di folder `vo/episode-01/` untuk pemutaran dan ekspor offline.
+
+Kontrol **VO demo 3 karakter** aktif secara default pada Episode 01. Upload audio per dialog menggantikan klip demo atau master untuk shot itu. Upload master menggantikan seluruh kumpulan klip demo. Nonaktifkan checkbox untuk kembali ke animasi berbasis teks pada shot yang belum punya upload. Waktu subtitle pilot mengikuti VO demo dan bisa diubah lewat `wordTimings` jika kamu merekam ulang.
+
+Di ujung pilot, efek sintetis **chakszzz** terdengar pada detik 38,30 setelah ucapan “HRD”. Setelah ekor efek 0,36 detik, Damar menahan reaksi selama 3 detik dengan BGM dimatikan sementara. Closing Arif dimulai pada detik 41,66.
+
+## Siapkan VO dan periksa episode
+
+1. **Audio master** menerima satu file MP3 atau WAV yang sudah disinkronkan ke timeline, dengan awal file pada detik 0 episode. Contohnya, VO Bima pada shot kedua pilot mulai pada detik 4,6 di file master.
+2. **Audio per dialog** menerima file terpisah. Pilih shot di daftar, lalu klik **Pilih audio dialog**. Setiap file dimulai pada awal shot dan dipotong di akhir shot. Audio per dialog menggantikan master dalam interval shot itu. Audio master tetap mengikuti timestamp asli di bagian lain.
+3. Pilih episode di sidebar. **Scene preview** mengganti latar dan pose hanya untuk preview. Ekspor mengambil scene dari file episode. Tekan **Putar**, geser scrubber, atau pilih shot di sidebar untuk memeriksa timing. **Kamera timeline** mengikuti naskah. Pemilihan kamera lain di preview berguna untuk memeriksa framing.
+4. **Subtitle** menampilkan potongan maksimal empat kata dengan animasi pop dan sorotan per kata. Waktu sorotan diperkirakan dari teks atau diatur dengan `wordTimings`. **Safe Zone** hanya tampil di preview.
+5. **SFX otomatis** menyalakan whoosh antar-kamera dan aksen komedi dari timeline. **Upload SFX Ketawa** mengganti ketawa sintetis bawaan dengan MP3 atau WAV lokal pada setiap shot `laugh_chuckle`. Klip dimulai pada cue SFX dan dipotong di akhir shot. Di pilot, Damar tertawa pada 12,8 detik, disusul reaksi Bima pada 14,2 detik. Atur **Volume ambien malam** dari 0–100%.
+6. **Backsound** memakai groove lo-fi sintetis bawaan. **Upload BGM** menerima MP3 atau WAV lokal dan memutarnya berulang sepanjang episode. **Ke bawaan** mengembalikan groove asli. Volume dimulai dari 28%. BGM turun 40% saat VO aktif, atau mengikuti jeda teks pada shot tanpa VO, lalu naik lagi di sela dialog.
+7. Pada **Backdrop Image**, pilih JPG, PNG, atau WebP lokal untuk mengganti latar kota pada scene Warkop. Klik **Reset** untuk kembali ke latar kota. Set meja, bangku, dan karakter tetap berupa objek 3D.
+
+VO di-decode secara lokal. Lip-sync preview dan rekaman real-time memakai amplitudo serta tiga pita frekuensi dari Web Audio `AnalyserNode`. Metode ini memperkirakan bentuk mulut, jadi edit rekaman VO untuk mendapatkan timing dialog yang pas. Shot tanpa VO memakai viseme dari teks atau `cues`. Studio tidak menyintesis dialog. Video tanpa VO tetap bisa menyertakan BGM, suasana malam, dan SFX sesuai kontrol di sidebar.
+
+## Ekspor
+
+Klik **Rekam & Unduh Video 9:16**. Video keluaran berukuran **1080 × 1920**. Subtitle mengikuti toggle dan menjadi bagian dari gambar. Ekspor memakai scene dan kamera timeline, dimulai dari detik 0, dan menyertakan campuran VO, BGM, SFX, dan ambien. Lip-sync hanya membaca jalur VO. Set 3D dirender pada 540 × 960 lalu ditingkatkan skalanya ke canvas HD, sedangkan komposisi subtitle dibuat pada resolusi ekspor.
+
+| Mode | Cara kerja |
+| --- | --- |
+| Otomatis | Memilih render 30 fps tetap ketika pengukuran awal mendeteksi preview lambat dan browser mendukung encoder WebCodecs. Pada perangkat lain memakai MediaRecorder. |
+| Rekam real-time | Memakai `canvas.captureStream(30)`, `AudioContext.createMediaStreamDestination()`, dan MediaRecorder. Mengutamakan WebM VP9/Opus dengan fallback sesuai dukungan browser, termasuk MP4. Prosesnya berjalan sepanjang episode. Pertahankan tab aktif. Perangkat yang lambat bisa melewatkan frame pada mode ini. |
+| Render 30 fps tetap | Menghasilkan satu frame untuk setiap posisi timeline 1/30 detik. Memakai WebCodecs dan muxer WebM lokal (VP9/VP8 + Opus). Campuran audio diproses offline. Gerak mulut dianalisis dari PCM VO yang terpisah. Proses dapat berlangsung lebih lama dari durasi episode. Gunakan Chrome/Edge yang mendukung codec tersebut jika opsi ini gagal. |
+
+Unduhan biasanya mulai otomatis. Jika browser menahannya, klik **Unduh ulang video**. **Batalkan rekaman** menghentikan ekspor aktif.
+
+## Episode berikutnya
+
+Pakai **Edit Timeline** untuk membuka JSON yang aktif. **Terapkan timeline** memvalidasi perubahan dan mempertahankan klip VO yang ID shot-nya sama di sesi ini. **Unduh JSON** menyimpan episode untuk dibuka lagi dengan **Muat JSON**. Memuat file JSON baru membersihkan upload per dialog dan mempertahankan master. VO, BGM kustom, SFX ketawa kustom, dan gambar latar tersimpan di sesi tab. Pilih lagi file tersebut setelah memuat ulang halaman.
+
+Contoh episode pendek:
+
+```json
+{
+  "title": "Episode baru",
+  "scene": "trotoar",
+  "duration": 3,
+  "shots": [
+    {
+      "id": "01",
+      "start": 0,
+      "end": 3,
+      "speaker": "arif",
+      "camera": "cam_arif",
+      "expression": "Sarkas",
+      "headMotion": "sarcastic_tilt",
+      "bodyGesture": "sarcastic_quotes",
+      "cameraEffect": "punch_zoom",
+      "effectAt": 1.1,
+      "sfx": "vine_boom",
+      "text": "Katanya kita keluarga."
+    }
+  ]
+}
+```
+
+- `scene` menentukan set dan pose dasar untuk satu episode. `warkop` memakai pose duduk, sementara `trotoar` memakai langkah kaki dan kamera tracking. JSON lama tanpa `scene` membuka Warkop.
+- `start` dan `end` menggunakan detik dari awal episode. Urutkan shot dan hindari overlap. Jeda di antara shot menampilkan kamera wide. Durasi maksimal 600 detik.
+- `speaker` menerima `arif`, `bima`, atau `damar`. Kamera menerima `cam_arif`, `cam_bima`, `cam_damar`, atau `cam_wide`.
+- Preset ekspresi adalah `Netral`, `Antusias`, `Lelah`, `Skeptis`, `Kaget`, `Sarkas`, `KetawaGetir`, dan `KetawaSinis`. Tambahkan `reactions`, misalnya `{"damar":"Skeptis","bima":"Kaget"}`, untuk mengatur ekspresi individu dalam satu shot.
+- Gerakan kepala menerima `still`, `tired_shake`, `eager_nod`, `sarcastic_tilt`, atau `deadpan_turn`. Karakter lain berkedip dan sesekali melirik pembicara.
+- Tambahkan `audioOffset` dalam detik jika file VO per dialog punya bagian awal yang perlu dilewati.
+- Untuk mengarahkan wajah tanpa VO, tambahkan `cues`, misalnya `[{"time":0,"weights":{}},{"time":0.2,"weights":{"mouth_A":0.8}}]`. Waktu cue relatif terhadap awal shot. Gunakan nama kontrol dari `face-rig.mjs` dan bobot 0–1.
+
+- `bodyGesture` menerima `idle`, `tired_explain`, `sarcastic_quotes`, `deadpan_chill`, `eager_lean`, `shock_freeze`, atau `laugh_chuckle`. Gunakan `reactionGestures` untuk gestur selain pembicara, misalnya `{"bima":"shock_freeze"}`. Hilangkan isi `text` untuk shot reaksi tanpa subtitle.
+- `cameraEffect` menerima `none`, `slow_push`, `punch_zoom`, atau `micro_shake`. `effectAt` menentukan awal efek dalam detik relatif terhadap awal shot.
+- `sfx` menerima `none`, `vine_boom`, `record_scratch`, `ding`, `pop_accent`, `question_boing`, `outro_chime`, `laugh_chuckle`, atau `chakszzz`. Aksen mengikuti `effectAt`, dengan opsi `sfxAt` untuk memberi waktu relatif terpisah. `none` mematikan aksen shot, sementara whoosh pergantian kamera dikontrol oleh toggle SFX.
+- `bgmMute: true` menurunkan BGM untuk sementara selama satu shot.
+- `voiceFile` opsional mengarah ke MP3 atau WAV lokal di folder `vo/`. File diputar dari awal shot, dengan dukungan `audioOffset` bila diperlukan.
+- `wordTimings` opsional berisi detik relatif dari awal shot untuk masing-masing kata. Contohnya, `"text":"Katanya kita keluarga."` cocok dengan `"wordTimings":[0.1,0.55,1.0]`. Ini memberi sinkronisasi sorotan yang lebih tepat untuk VO.
+- Episode lama tetap dapat dimuat. Tanpa `bodyGesture`, karakter bernapas saat duduk atau mengayun lengan sambil berjalan, sesuai scene. Tanpa `cameraEffect`, pilih efek pada JSON sesuai kebutuhan.
+
+## Ekspor ulang model dari Blender
+
+`build.py` adalah sumber prosedural untuk ketiga GLB. Jalankan dari folder studio dengan Blender 4.3 atau yang lebih baru:
+
+```sh
+blender -b --python-exit-code 1 --python build.py -- ./models
+```
+
+Karakter menggunakan meter, sumbu Y ke atas, dan menghadap +Z di Three.js. Nama kontrak tulang mencakup `Hips`, `Spine`, `Chest`, `Neck`, `Head`, `Shoulder_L/R`, `UpperArm_L/R`, `Forearm_L/R`, `Hand_L/R`, `Thigh_L/R`, `Shin_L/R`, dan `Foot_L/R`. Mesh badan berisi skin weights, aksesori kepala mengikuti tulang `Head`, dan `HeadPivot` serta 19 morph target tetap tersedia.
+
+## Isi paket
+
+`index.html` dan `studio.mjs` untuk antarmuka, `stage.mjs` untuk set dan kamera, `actor-motion.mjs` untuk pose dan gestur, `episode.mjs`, `pilot-01.json`, dan `episode-02.json` untuk pencatatan shot, `audio.mjs` dan `fixed-export.mjs` untuk audio dan ekspor, serta `compositor.mjs` untuk compositing. `models/` memuat Arif, Bima, dan Damar. Three.js r179 dan webm-muxer 5.1.4 ada di `vendor/` dengan lisensinya.
