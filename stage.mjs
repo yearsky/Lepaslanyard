@@ -3,6 +3,7 @@ import { GLTFLoader } from './vendor/three/GLTFLoader.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 import { animateActor, prepareActor, WALK_PACE } from './actor-motion.mjs';
 import { cast, clamp, getCameraEffectStart } from './episode.mjs';
+import { applyCharacterLook, createSceneReflections, createSurfaceGrain } from './cinema-look.mjs';
 
 function random(seed) {
   return () => {
@@ -64,10 +65,20 @@ function woodTexture() {
   return result;
 }
 
+function reliefFor(texture) {
+  const relief=texture.clone();
+  relief.colorSpace=THREE.NoColorSpace;
+  relief.needsUpdate=true;
+  return relief;
+}
+
 function table(scene) {
   const grain=woodTexture();
-  const boards=[0xc5a084,0xc9a27c,0xbf8969].map(color=>std(color,.64,{map:grain}));
-  const timber=std(0x65412d,.77,{map:grain});
+  const relief=reliefFor(grain);
+  const boards=[0xc5a084,0xc9a27c,0xbf8969].map(color=>std(color,.52,{
+    map:grain,bumpMap:relief,bumpScale:.013,
+  }));
+  const timber=std(0x65412d,.75,{map:grain});
   const fastener=std(0x2a221e,.46,{metalness:.36});
   for(let i=0;i<6;i++){
     const z=.182+i*.111;
@@ -89,6 +100,7 @@ function softContact(scene,texture,x,z,w,d,strength=.76){
     alphaMap:texture,transparent:true,opacity:strength,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2
   }),x,.005,z);
   shadow.rotation.x=-Math.PI/2;
+  return shadow;
 }
 
 function contactTexture(){
@@ -102,6 +114,35 @@ function contactTexture(){
   grad.addColorStop(1,'#000');
   ctx.fillStyle=grad;ctx.fillRect(0,0,96,96);
   return new THREE.CanvasTexture(canvas);
+}
+
+function footContacts(scene,actor,texture){
+  const contacts=Object.values(actor.legs).map(({foot,footModelRest})=>({
+    foot,
+    modelToFoot:footModelRest.clone().invert(),
+    shadow:softContact(scene,texture,0,0,.191,.294),
+  }));
+  const rotation=new THREE.Quaternion(), inverse=new THREE.Quaternion();
+  const center=new THREE.Vector3(), offset=new THREE.Vector3(), scale=new THREE.Vector3();
+  const up=new THREE.Vector3(), toes=new THREE.Vector3();
+  return function update(){
+    for(const {foot,modelToFoot,shadow} of contacts){
+      foot.updateWorldMatrix(true,false);
+      foot.matrixWorld.decompose(center,rotation,scale);
+      rotation.multiply(modelToFoot);
+      up.set(0,1,0).applyQuaternion(inverse.copy(rotation).invert());
+      // The rig uses the same ellipsoidal shoe-sole shape for foot placement.
+      const support=Math.hypot(.05564*up.x,.03328*up.y,.1092*up.z);
+      offset.set(0,-.05824,.0442).applyQuaternion(rotation);
+      center.add(offset);
+      toes.set(0,0,1).applyQuaternion(rotation);
+      const lift=Math.max(0,center.y-support);
+      shadow.position.set(center.x,.006,center.z);
+      shadow.rotation.z=Math.atan2(toes.x,toes.z);
+      shadow.scale.setScalar(1+lift*2.2);
+      shadow.material.opacity=.75*(1-smooth(lift/.123));
+    }
+  };
 }
 
 function plasticStool(scene,cfg,color){
@@ -133,11 +174,15 @@ function plasticStool(scene,cfg,color){
   for(const z of [-.134,.134]) box(stool,grip,.265,.019,.021,0,.157,z);
 }
 
-function drinks(scene) {
-  const plastic=std(0xe9f6ff,.21,{transparent:true,opacity:.24,depthWrite:false});
-  const rim=std(0xd1e3e9,.25,{transparent:true,opacity:.55,depthWrite:false});
+function drinks(scene,reflection) {
+  const plastic=std(0xe9f6ff,.23,{
+    transparent:true,opacity:.22,depthWrite:false,envMap:reflection,envMapIntensity:.62,
+  });
+  const rim=std(0xd1e3e9,.26,{
+    transparent:true,opacity:.47,depthWrite:false,envMap:reflection,envMapIntensity:.49,
+  });
   const straw=std(0x221b19,.44);
-  const ice=std(0xe5e3bf,.26,{transparent:true,opacity:.65});
+  const ice=std(0xe5e3bf,.29,{transparent:true,opacity:.65});
   for (const [x,z,tea] of [[-.385,.43,false],[.08,.332,false],[.395,.47,true]]){
     const h=.119, y=tableY;
     const liquid=std(tea?0x9a410c:0xb47a4b,.23);
@@ -226,7 +271,7 @@ function canopy(scene) {
     tube(scene,metal,.018,.023,.024,x,y+.012,z,12);
     tube(scene,trim,.023,.031,.015,x,y-.002,z,12);
     orb(scene,unlit(0xffe5bd),.023,x,y-.031,z,[.84,1.28,.84]);
-    const point=new THREE.PointLight(0xffb361,1.65,3.6,2);
+    const point=new THREE.PointLight(0xffba76,2.45,3.6,2);
     point.position.set(x,y-.046,z);
     scene.add(point);
     const halo=glow(0xffc066,.34);
@@ -647,10 +692,34 @@ function sidewalkTexture(seed) {
     ctx.fillStyle=i%4?'rgba(26,39,51,.07)':'rgba(193,210,230,.10)';
     ctx.fillRect(noise()*576,noise()*512,noise()*3.4+1,noise()*2+1);
   }
+  for(let i=0;i<520;i++){
+    const x=noise()*576,y=noise()*512,size=.5+noise()*2.7;
+    ctx.fillStyle=i%5?'rgba(34,42,48,.13)':'rgba(188,192,185,.13)';
+    ctx.fillRect(x,y,size,size*.55);
+  }
   const texture=new THREE.CanvasTexture(canvas);
   texture.colorSpace=THREE.SRGBColorSpace;
   texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
   texture.anisotropy=8;
+  return texture;
+}
+
+function asphaltTexture() {
+  const noise=random(6021);
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  const aggregate=ctx.createImageData(256,256);
+  for(let i=0;i<aggregate.data.length;i+=4){
+    const stone=noise();
+    const grain=stone>.95?181+noise()*55:121+noise()*48;
+    aggregate.data.set([grain,grain,grain,255],i);
+  }
+  ctx.putImageData(aggregate,0,0);
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  texture.anisotropy=4;
   return texture;
 }
 
@@ -682,14 +751,19 @@ function flatSurface(root,material,width,length,x,y,z){
   return surface;
 }
 
-function sudirmanGround(scene){
+function sudirmanGround(scene,reflection){
   const paving=sidewalkTexture(931);
   const tactile=tactileTexture();
+  const asphalt=asphaltTexture();
   paving.repeat.set(4.28/2.76,84/2.15);
   tactile.repeat.set(1,84/.345);
-  flatSurface(scene,std(0xffffff,.83,{map:paving}),4.28,84,1.02,0,-10);
+  asphalt.repeat.set(3.82/1.4,84/1.4);
+  const concreteRelief=reliefFor(paving), roadRelief=reliefFor(asphalt);
+  flatSurface(scene,std(0xffffff,.81,{map:paving,bumpMap:concreteRelief,bumpScale:.016}),4.28,84,1.02,0,-10);
   flatSurface(scene,std(0xe9ca86,.73,{map:tactile}),.275,84,-.79,.004,-10);
-  flatSurface(scene,std(0x161d27,.52),3.82,84,-3.0,-.101,-10);
+  flatSurface(scene,std(0x303c49,.48,{
+    map:asphalt,bumpMap:roadRelief,bumpScale:.010,envMap:reflection,envMapIntensity:.27,
+  }),3.82,84,-3.0,-.101,-10);
   const curb=std(0x73757b,.78);
   const gutter=std(0x232830,.73);
   box(scene,curb,.133,.11,84,-1.155,-.057,-10);
@@ -707,7 +781,8 @@ function sudirmanGround(scene){
   scene.add(dashed);
   const matrix=new THREE.Matrix4();
   return function scrollGround(distance){
-    paving.offset.y=-distance/2.15;
+    concreteRelief.offset.y=paving.offset.y=-distance/2.15;
+    roadRelief.offset.y=asphalt.offset.y=-distance/1.4;
     tactile.offset.y=-distance/.345;
     for(let i=0;i<dashed.count;i++){
       matrix.makeTranslation(-2.87,-.097,wrapBetween(i*2-distance,-26,-26+length));
@@ -726,9 +801,9 @@ function sudirmanStreetProps(scene){
   const soil=std(0x382d2c,.94);
   const bark=std(0x4d3c32,.89);
   const leaf=[0x24472f,0x34512e,0x3b5d38,0x2c4c47].map(color=>std(color,.92,{flatShading:true}));
-  const light=unlit(0xffdf9a);
-  const warmSpill=unlit(0xc58d48,{map:haloTexture,transparent:true,depthWrite:false,
-    opacity:.23,blending:THREE.AdditiveBlending});
+  const light=unlit(0xffe1ac);
+  const warmSpill=unlit(0xe4a463,{map:haloTexture,transparent:true,depthWrite:false,
+    opacity:.34,blending:THREE.AdditiveBlending});
   const tiles=[];
   const bulbGeometry=new THREE.SphereGeometry(.03,14,8);
   const crownGeometry=new THREE.IcosahedronGeometry(1,1);
@@ -889,9 +964,9 @@ function sudirmanOffices(scene) {
   };
 }
 
-function createSidewalk() {
+function createSidewalk(reflection) {
   const root=new THREE.Group();
-  const scrollGround=sudirmanGround(root);
+  const scrollGround=sudirmanGround(root,reflection);
   const traffic=streetLife(root,true);
   const scrollProps=sudirmanStreetProps(root);
   const scrollOffices=sudirmanOffices(root);
@@ -919,9 +994,13 @@ export async function createStage() {
   renderer.setPixelRatio(1);
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  const reflections=createSceneReflections(renderer);
+  const surfaceGrain=createSurfaceGrain();
   const camera=new THREE.PerspectiveCamera(30,9/16,.04,42);
   const actors={};
   const modelRoots={};
+  const reflectiveCharacterMaterials=[];
+  const updateFootContacts=[];
   const loader=new GLTFLoader();
   const sizes={arif:0x245986,damar:0x8c533f,bima:0x2d776e};
   const warkop=new THREE.Group();
@@ -956,25 +1035,24 @@ export async function createStage() {
   const setBackdrop=backdropLayer(warkop,cityscape);
   const animateStreet=streetLife(warkop);
   const dressing=new THREE.Group();
-  drinks(dressing);canopy(dressing);sachetRack(dressing);
+  drinks(dressing,reflections.warkop);canopy(dressing);sachetRack(dressing);
   warkop.add(dressing);
   batchRigidMeshes(dressing);
 
-  const sidewalk=createSidewalk();
+  const sidewalk=createSidewalk(reflections.trotoar);
   sidewalk.root.visible=false;
   scene.add(sidewalk.root);
   const hemi=new THREE.HemisphereLight();
   scene.add(hemi);
-  hemi.color.setHex(0xc4d7ee);hemi.groundColor.setHex(0xad7970);hemi.intensity=1.07;
   const warm=key(scene,0xffd5ad,2.0,[-2.1,3.15,3.2]);
   warm.castShadow=true;
   Object.assign(warm.shadow.camera,{left:-2.4,right:2.4,top:2.25,bottom:-2.25,near:.3,far:8.1});
   warm.shadow.camera.updateProjectionMatrix();
   warm.shadow.mapSize.set(768,768);
-  warm.shadow.normalBias=.021;
+  warm.shadow.normalBias=.011;
   warm.shadow.bias=-.00015;
-  warm.shadow.intensity=.64;
-  key(scene,0xffead8,.53,[1.8,1.1,2.3]);
+  warm.shadow.intensity=.77;
+  const fill=key(scene,0xffead8,.53,[1.8,1.1,2.3]);
   const rimLight=key(scene,0x87bcff,1.55,[3,2.25,-3]);
 
   const actorFiles=Object.entries(cast).map(async ([id,cfg])=>{
@@ -983,13 +1061,16 @@ export async function createStage() {
     model.rotation.y=cfg.yaw;
     scene.add(model);
     modelRoots[id]=model;
+    reflectiveCharacterMaterials.push(...applyCharacterLook(model,surfaceGrain));
     model.traverse(object=>{
       if(object.isSkinnedMesh){
         object.castShadow=true;object.receiveShadow=true;
         object.frustumCulled=false;
       }
     });
-    actors[id]=prepareActor(model,cfg);
+    const actor=prepareActor(model,cfg);
+    actors[id]=actor;
+    updateFootContacts.push(footContacts(sidewalk.root,actor,contact));
   });
   await Promise.all(actorFiles);
 
@@ -1010,23 +1091,30 @@ export async function createStage() {
     cam_damar:{p:[.23,1.57,1.96],target:[.01,1.381,-.24],fov:35},
     cam_wide:{p:[.438,1.36,3.86],target:[-.084,.842,-.13],fov:49.5},
   };
-  let isWalking=false;
+  let isWalking;
   function setEnvironment(walking){
     if(walking===isWalking) return;
     isWalking=walking;
     warkop.visible=!walking;
     sidewalk.root.visible=walking;
-    scene.background.setHex(walking?0x152c45:0x0c1926);
-    scene.fog.color.setHex(walking?0x21384d:0x14202c);
-    scene.fog.density=walking?.048:.067;
-    hemi.color.setHex(walking?0xa6c9f4:0xc4d7ee);
-    hemi.groundColor.setHex(walking?0x6a615e:0xad7970);
-    hemi.intensity=walking?1.12:1.07;
-    warm.color.setHex(walking?0xffd2a1:0xffd5ad);
+    scene.background.setHex(walking?0x15283c:0x0d1722);
+    scene.fog.color.setHex(walking?0x26384c:0x19202b);
+    scene.fog.density=walking?.049:.066;
+    hemi.color.setHex(walking?0xaecbea:0xc5d5e9);
+    hemi.groundColor.setHex(walking?0x666463:0xae8573);
+    hemi.intensity=walking?.92:.87;
+    warm.color.setHex(walking?0xffd5a8:0xffd2a1);
     warm.position.set(walking?-3.0:-2.1,walking?3.65:3.15,3.2);
-    warm.intensity=walking?1.85:2.0;
-    rimLight.color.setHex(walking?0x6fc1df:0x87bcff);
-    rimLight.intensity=walking?2.10:1.55;
+    warm.intensity=walking?1.82:2.0;
+    fill.color.setHex(walking?0xb4cde9:0xffe3ce);
+    fill.intensity=walking?.58:.48;
+    rimLight.color.setHex(walking?0x8cbbe2:0x94b7ea);
+    rimLight.intensity=walking?1.62:1.25;
+    const reflection=walking?reflections.trotoar:reflections.warkop;
+    for(const material of reflectiveCharacterMaterials){
+      if(Boolean(material.envMap)!==Boolean(reflection)) material.needsUpdate=true;
+      material.envMap=reflection;
+    }
     for(const [id,model] of Object.entries(modelRoots)){
       const {x,z,yaw}=walking?walkingPositions[id]:cast[id];
       model.position.set(x,0,z);
@@ -1090,7 +1178,10 @@ export async function createStage() {
     camera.zoom=frame.zoom;
     camera.updateProjectionMatrix();
     for(const [i,id] of Object.keys(cast).entries()) animateActor(actors[id],id,shot,time,voice,87+i*114,sceneName,sceneTime,previousShot);
-    if(walking) sidewalk.update(sceneTime);
+    if(walking) {
+      for(const update of updateFootContacts) update();
+      sidewalk.update(sceneTime);
+    }
     else animateStreet(time);
     renderer.render(scene,camera);
   }
