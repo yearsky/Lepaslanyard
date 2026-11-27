@@ -1,8 +1,9 @@
-import { makeAudio, recorderFor } from './audio.mjs';
+import { makeAudio, recorderFor, voiceLevelAt } from './audio.mjs';
 import { compose, WIDTH, HEIGHT, FPS } from './compositor.mjs';
 import { cast, clamp, sceneNames, shotAt, validateEpisode } from './episode.mjs';
 import { fixedConfiguration, exportFixed } from './fixed-export.mjs';
 import { createStage } from './stage.mjs';
+import { pronunciationFace } from './speech-articulation.mjs';
 
 const $=id=>document.getElementById(id);
 const canvas=$('video');
@@ -51,11 +52,21 @@ function updateTime(shot){
   const name=shot?cast[shot.speaker].name:'Jeda';
   $('shot-caption').textContent=name+' · '+(camera||shot?.camera||'cam_wide');
 }
+function faceForShot(shot, sample, useAudio, renderedVoice){
+  if(!audio.hasVoice(shot)) return null;
+  const demo=shot.wordEnds?.length && !audio.track(shot.id) && audio.demoTrack(shot.id);
+  if(demo){
+    const elapsed=sample-shot.start;
+    return pronunciationFace(shot,elapsed,voiceLevelAt(demo.buffer,elapsed+(shot.audioOffset??0)));
+  }
+  if(renderedVoice) return renderedVoice(sample);
+  return useAudio?audio.read(sample):{};
+}
 function draw(useAudio=false, renderedVoice, useTimeline=Boolean(recording)){
   if(!stage||!episode) return;
   const sample=Math.min(time,episode.duration-0.00001);
   const shot=shotAt(episode,sample);
-  const voice=audio.hasVoice(shot)?(renderedVoice?renderedVoice(sample):useAudio?audio.read(sample):{}):null;
+  const voice=faceForShot(shot,sample,useAudio,renderedVoice);
   const episodeScene=episode.scene??'warkop';
   const previousShot=shot&&shotAt(episode,shot.start-.000001);
   stage.draw({

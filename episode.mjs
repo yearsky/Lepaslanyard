@@ -90,6 +90,12 @@ export function validateEpisode(input) {
           time<s.end-s.start && (i===0 || time>starts[i-1])),
         'wordTimings harus berisi satu waktu mulai berurutan per kata, relatif terhadap awal shot.');
     }
+    if (s.wordEnds !== undefined) {
+      check(Array.isArray(s.wordEnds) && s.wordTimings?.length === s.wordEnds.length &&
+        s.wordEnds.every((end,i)=>Number.isFinite(end) && end>s.wordTimings[i] &&
+          end<=(s.wordTimings[i+1] ?? s.end-s.start)),
+        'wordEnds harus berisi waktu akhir setiap kata, sebelum kata berikutnya atau akhir shot.');
+    }
 
     if (s.reactions !== undefined) {
       check(s.reactions && typeof s.reactions === 'object' && !Array.isArray(s.reactions)

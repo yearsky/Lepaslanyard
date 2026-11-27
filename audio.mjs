@@ -63,6 +63,23 @@ export function analyseRenderedAudio(buffer){
   };
 }
 
+export function voiceLevelAt(buffer, time){
+  const sample=Math.round(time*buffer.sampleRate);
+  if(sample<0||sample>=buffer.length) return 0;
+  const halfWindow=Math.round(.009*buffer.sampleRate);
+  const start=Math.max(0,sample-halfWindow);
+  const end=Math.min(buffer.length,sample+halfWindow);
+  let sum=0,count=0;
+  for(let channel=0;channel<buffer.numberOfChannels;channel++){
+    const data=buffer.getChannelData(channel);
+    for(let i=start;i<end;i+=4){
+      sum+=data[i]*data[i];
+      count++;
+    }
+  }
+  return Math.sqrt(sum/count);
+}
+
 const volume=value=>Number.isFinite(value)?clamp(value):0;
 
 function mixCompressor(context, destination){

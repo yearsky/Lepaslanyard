@@ -1,6 +1,6 @@
 # Studio Produksi Video Vertikal 9:16 · @lepaslanyard
 
-Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, dan Damar. Paket ini mencakup tiga GLB ber-armature dengan pose dasar duduk, rig jari, dan 19 kontrol wajah asli. Pilot **Kita tuh keluarga** terbuka otomatis dengan sebelas shot dalam 48,18 detik. **Episode 02 — Trotoar** membuka **Revisi dikit** dengan sembilan shot dalam 40 detik.
+Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, dan Damar. Paket ini mencakup tiga GLB ber-armature dengan pose dasar duduk, rig jari, dan 19 kontrol wajah asli. Pilot **Kita tuh keluarga** terbuka otomatis dengan sebelas shot dalam 46,82 detik. **Episode 02 — Trotoar** membuka **Revisi dikit** dengan sembilan shot dalam 40 detik.
 
 ## Jalankan studio
 
@@ -17,9 +17,9 @@ Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, 
 
 Episode 01 memuat delapan klip dialog Indonesia. Arif dibawakan oleh **Bangnik - Indonesia** dengan pembawaan percakapan, Bima oleh **Aldo** dengan penyampaian antusias, dan Damar oleh **Baron** dengan nada yang tenang dan lebih berat. Dialog dibuat lewat ElevenLabs TTS. Whisper base dipakai untuk transkripsi dan perkiraan waktu highlight kata, dengan interpolasi saat ejaan dialog tidak cocok dengan transkripsi. Tempatkan aset di folder `vo/episode-01/` untuk pemutaran dan ekspor offline.
 
-Kontrol **VO demo 3 karakter** aktif secara default pada Episode 01. Upload audio per dialog menggantikan klip demo atau master untuk shot itu. Upload master menggantikan seluruh kumpulan klip demo. Nonaktifkan checkbox untuk kembali ke animasi berbasis teks pada shot yang belum punya upload. Waktu subtitle pilot mengikuti VO demo dan bisa diubah lewat `wordTimings` jika kamu merekam ulang.
+Kontrol **VO demo 3 karakter** aktif secara default pada Episode 01. Bentuk mulut VO demo mengikuti perkiraan bunyi per kata, termasuk vokal panjang dan penutupan bibir pada M/B/P. Analisis level VO pada posisi timeline mengatur bukaan rahang dan menutup bibir saat jeda. Upload audio per dialog menggantikan klip demo atau master untuk shot itu. Upload master menggantikan seluruh kumpulan klip demo. VO yang diunggah memakai lip-sync berbasis analisis audio. Nonaktifkan checkbox untuk kembali ke animasi berbasis teks pada shot yang belum punya upload. Waktu subtitle pilot mengikuti VO demo dan bisa diubah lewat `wordTimings` jika kamu merekam ulang.
 
-Seusai “HRD”, **chakszzz** terdengar pada detik 38,30 dan kamera mundur dari close-up Damar ke wide ketiga karakter selama 1,28 detik. Mereka tertawa kecil di sela reaksi. BGM kembali saat Arif mulai closing pada detik 41,66. Kamera bertahan di wide, lalu gambar dan audio perlahan meredup di akhir.
+Seusai “HRD”, **chakszzz** terdengar pada detik 38,30 dan kamera mundur dari close-up Damar ke wide ketiga karakter selama 1,28 detik. Mereka tertawa kecil dalam reaksi dua detik ini. BGM kembali saat Arif mulai closing pada detik 40,30. Kamera bertahan di wide, lalu gambar dan audio perlahan meredup di akhir.
 
 ## Siapkan VO dan periksa episode
 
@@ -91,6 +91,7 @@ Contoh episode pendek:
 - `bgmMute: true` menurunkan BGM untuk sementara selama satu shot.
 - `voiceFile` opsional mengarah ke MP3 atau WAV lokal di folder `vo/`. File diputar dari awal shot, dengan dukungan `audioOffset` bila diperlukan.
 - `wordTimings` opsional berisi detik relatif dari awal shot untuk masing-masing kata. Contohnya, `"text":"Katanya kita keluarga."` cocok dengan `"wordTimings":[0.1,0.55,1.0]`. Ini memberi sinkronisasi sorotan yang lebih tepat untuk VO.
+- `wordEnds` opsional memberi waktu akhir untuk setiap kata di `wordTimings`. Contohnya, `"wordEnds":[0.47,0.95,1.7]` menyisakan jeda antara kata. Studio memakai kedua daftar ini untuk lip-sync VO lokal dari `voiceFile`.
 - Episode lama tetap dapat dimuat. Tanpa `bodyGesture`, karakter bernapas saat duduk atau mengayun lengan sambil berjalan, sesuai scene. Tanpa `cameraEffect`, pilih efek pada JSON sesuai kebutuhan.
 
 ## Ekspor ulang model dari Blender
