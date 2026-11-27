@@ -37,15 +37,15 @@ VO di-decode secara lokal. Lip-sync preview dan rekaman real-time memakai amplit
 
 ## Ekspor
 
-Klik **Rekam & Unduh Video 9:16**. Video keluaran berukuran **1080 × 1920**. Subtitle mengikuti toggle dan menjadi bagian dari gambar. Ekspor memakai scene dan kamera timeline, dimulai dari detik 0, dan menyertakan campuran VO, BGM, SFX, dan ambien. Lip-sync hanya membaca jalur VO. Set 3D dirender pada 540 × 960 lalu ditingkatkan skalanya ke canvas HD, sedangkan komposisi subtitle dibuat pada resolusi ekspor.
+Klik **Rekam & Unduh MP4 9:16**. Video **MP4 H.264 + AAC** berukuran **1080 × 1920**. Subtitle mengikuti toggle dan menjadi bagian dari gambar. Ekspor memakai scene dan kamera timeline, dimulai dari detik 0, dan menyertakan campuran VO, BGM, SFX, dan ambien. Lip-sync hanya membaca jalur VO. Set 3D dirender pada 540 × 960 lalu ditingkatkan skalanya ke canvas HD, sedangkan komposisi subtitle dibuat pada resolusi ekspor. Gunakan Chrome atau Edge desktop terbaru dengan dukungan encoder H.264.
 
 | Mode | Cara kerja |
 | --- | --- |
-| Otomatis | Memilih render 30 fps tetap ketika pengukuran awal mendeteksi preview lambat dan browser mendukung encoder WebCodecs. Pada perangkat lain memakai MediaRecorder. |
-| Rekam real-time | Memakai `canvas.captureStream(30)`, `AudioContext.createMediaStreamDestination()`, dan MediaRecorder. Mengutamakan WebM VP9/Opus dengan fallback sesuai dukungan browser, termasuk MP4. Prosesnya berjalan sepanjang episode. Pertahankan tab aktif. Perangkat yang lambat bisa melewatkan frame pada mode ini. |
-| Render 30 fps tetap | Menghasilkan satu frame untuk setiap posisi timeline 1/30 detik. Memakai WebCodecs dan muxer WebM lokal (VP9/VP8 + Opus). Campuran audio diproses offline. Gerak mulut dianalisis dari PCM VO yang terpisah. Proses dapat berlangsung lebih lama dari durasi episode. Gunakan Chrome/Edge yang mendukung codec tersebut jika opsi ini gagal. |
+| Otomatis | Memakai perekaman MP4 langsung bila browser mendukungnya dan pengukuran awal menunjukkan preview cukup cepat. Jika WebCodecs H.264 tersedia, mode ini dapat beralih ke render 30 fps tetap. |
+| Rekam real-time | Memakai `canvas.captureStream(30)`, `AudioContext.createMediaStreamDestination()`, dan MediaRecorder. Bila browser merekam ke WebM, studio otomatis mengonversinya ke MP4 sebelum mulai mengunduh. Pertahankan tab aktif selama perekaman. Perangkat yang lambat bisa melewatkan frame pada mode ini. |
+| Render 30 fps tetap | Menghasilkan satu frame untuk setiap posisi timeline 1/30 detik dengan WebCodecs H.264 dan muxer MP4 lokal. Campuran audio diproses offline dan dikodekan ke AAC. Gerak mulut dianalisis dari PCM VO yang terpisah. Proses dapat berlangsung lebih lama dari durasi episode. |
 
-Unduhan biasanya mulai otomatis. Jika browser menahannya, klik **Unduh ulang video**. **Batalkan rekaman** menghentikan ekspor aktif.
+Unduhan biasanya mulai otomatis. Jika browser menahannya, klik **Unduh ulang MP4**. **Batalkan rekaman** menghentikan ekspor aktif. Studio menyertakan encoder AAC WebAssembly lokal untuk browser yang memerlukan fallback.
 
 ## Episode berikutnya
 
@@ -108,4 +108,4 @@ Karakter menggunakan meter, sumbu Y ke atas, dan menghadap +Z di Three.js. Nama 
 
 ## Isi paket
 
-`index.html` dan `studio.mjs` untuk antarmuka, `stage.mjs` untuk set dan kamera, `actor-motion.mjs` untuk pose dan gestur, `episode.mjs`, `pilot-01.json`, dan `episode-02.json` untuk pencatatan shot, `audio.mjs` dan `fixed-export.mjs` untuk audio dan ekspor, serta `compositor.mjs` untuk compositing. `models/` memuat Arif, Bima, dan Damar. Three.js r179 dan webm-muxer 5.1.4 ada di `vendor/` dengan lisensinya.
+`index.html` dan `studio.mjs` untuk antarmuka, `stage.mjs` untuk set dan kamera, `actor-motion.mjs` untuk pose dan gestur, `episode.mjs`, `pilot-01.json`, dan `episode-02.json` untuk pencatatan shot, `audio.mjs` dan `fixed-export.mjs` untuk audio dan ekspor, serta `compositor.mjs` untuk compositing. `models/` memuat Arif, Bima, dan Damar. Three.js r179 serta Mediabunny dan encoder AAC versi 1.66.5 ada di `vendor/` dengan lisensinya.

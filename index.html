@@ -6,7 +6,7 @@
   <title>Studio Produksi Video Vertikal · @lepaslanyard</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./studio.css">
-  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
+  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","mediabunny":"./vendor/mediabunny/mediabunny.min.mjs"}}</script>
 </head>
 <body>
   <header class="topbar">
@@ -118,11 +118,11 @@
           <option value="live">Rekam real-time</option>
           <option value="fixed">Render 30 fps tetap</option>
         </select>
-        <button id="record" type="button" class="primary record" disabled>Rekam &amp; Unduh Video 9:16</button>
+        <button id="record" type="button" class="primary record" disabled>Rekam &amp; Unduh MP4 9:16</button>
         <button id="cancel" type="button" class="secondary record" hidden>Batalkan rekaman</button>
         <progress id="progress" value="0" max="46.82" aria-label="Progres rekaman" hidden></progress>
         <p id="message" role="status" aria-live="polite" class="help">Ekspor mengikuti scene dan kamera episode. Durasi proses bergantung pada mode dan perangkat.</p>
-        <a id="download" class="export-link" hidden>Unduh ulang video</a>
+        <a id="download" class="export-link" hidden>Unduh ulang MP4</a>
       </div>
     </aside>
   </main>

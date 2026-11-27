@@ -1,7 +1,7 @@
-import { makeAudio, recorderFor, voiceLevelAt } from './audio.mjs';
+import { makeAudio, mp4RecorderType, recorderFor, voiceLevelAt } from './audio.mjs';
 import { compose, WIDTH, HEIGHT, FPS } from './compositor.mjs';
 import { cast, clamp, sceneNames, shotAt, validateEpisode } from './episode.mjs';
-import { fixedConfiguration, exportFixed } from './fixed-export.mjs';
+import { convertRecordingToMp4, exportFixed, prepareMp4 } from './fixed-export.mjs';
 import { createStage } from './stage.mjs';
 import { pronunciationFace } from './speech-articulation.mjs';
 
@@ -264,7 +264,10 @@ function endRecording(cancelled=false) {
   job.finishing=true;job.cancelled=cancelled;
   pause();
   $('cancel').hidden=true;
-  if(job.fixed) return;
+  if(job.fixed||job.converting){
+    if(cancelled) job.controller.abort();
+    return;
+  }
   if(job.recorder.state!=='inactive') {
     if(!cancelled) message('Menyiapkan file video…');
     job.recorder.stop();
@@ -272,9 +275,9 @@ function endRecording(cancelled=false) {
     restorePreview(job);
   }
 }
-function saveVideo(blob,ext) {
-  offer(blob,filename(ext),true);
-  message('Video '+ext.toUpperCase()+' selesai. '+(blob.size/1_048_576).toFixed(1)+' MB.');
+function saveVideo(blob) {
+  offer(blob,filename('mp4'),true);
+  message('Video MP4 selesai. '+(blob.size/1_048_576).toFixed(1)+' MB.');
 }
 
 async function benchmark(){
@@ -293,24 +296,55 @@ async function benchmark(){
   }finally{time=original;}
 }
 
-async function renderFixed(configuration) {
-  const job={fixed:true,previewTime:time,cancelled:false,finishing:false};
+async function renderFixed(media) {
+  const job={fixed:true,previewTime:time,cancelled:false,finishing:false,controller:new AbortController()};
   recording=job;busy=false;
   refreshControls();
   $('progress').value=0;$('progress').hidden=false;
-  message('Merender 30 fps tetap. Proses ini bisa lebih lama dari durasi episode.');
+  message('Merender MP4 pada 30 fps tetap. Proses ini bisa lebih lama dari durasi episode.');
   try{
     const blob=await exportFixed({
-      configuration,
+      media,
       mix:()=>audio.mix(episode,soundOptions()),
       canvas,episode,
       draw:(seconds,analysis)=>{time=seconds;draw(false,analysis);},
       progress:(current,total)=>{$('progress').value=episode.duration*current/total;},
-      cancelled:()=>job.cancelled,
+      signal:job.controller.signal,
     });
-    if(!job.cancelled) saveVideo(blob,'webm');
+    if(!job.cancelled) saveVideo(blob);
   }catch(error){
-    if(error.name!=='AbortError') message('Render 30 fps gagal. '+error.message,true);
+    if(!job.cancelled) message('Render MP4 gagal. '+error.message,true);
+  }finally{
+    restorePreview(job);
+  }
+}
+
+async function finishLiveRecording(job){
+  if(recording!==job) return;
+  job.video.getTracks().forEach(track=>track.stop());
+  try{
+    if(job.cancelled) return;
+    const type=job.chunks[0]?.type||job.recorder.mimeType;
+    let blob=new Blob(job.chunks,{type});
+    job.chunks.length=0;
+    if(!blob.size) throw new Error('Browser menghasilkan file kosong. Coba Chrome atau Edge desktop.');
+    if(!job.mp4Type||!blob.type.startsWith('video/mp4')){
+      job.converting=true;job.finishing=false;
+      refreshControls();
+      $('progress').value=0;
+      message('Mengonversi rekaman ke MP4…');
+      const media=job.media??await prepareMp4();
+      if(!media) throw new Error('Encoder H.264 tidak tersedia.');
+      blob=await convertRecordingToMp4(media,blob,{
+        progress:ratio=>{$('progress').value=episode.duration*ratio;},
+        signal:job.controller.signal,
+      });
+    }
+    if(job.cancelled) return;
+    saveVideo(blob);
+    if(job.frames<episode.duration*FPS*.9) message('MP4 selesai. Rekaman real-time melewatkan frame. Pilih Render 30 fps tetap untuk hasil stabil.');
+  }catch(error){
+    if(!job.cancelled) message('Ekspor MP4 gagal. '+error.message,true);
   }finally{
     restorePreview(job);
   }
@@ -323,24 +357,24 @@ async function record(){
   let video;
   try{
     const mode=$('export-mode').value;
+    const mp4Type=mp4RecorderType();
     resize(WIDTH,HEIGHT);
-    if(mode!=='live'){
-      message('Menyiapkan ekspor…');
-      const configuration=await fixedConfiguration();
-      if(mode==='fixed'&&!configuration) throw new Error('Render 30 fps tetap memerlukan WebCodecs VP9/VP8 dan Opus. Coba Chrome atau Edge desktop.');
-      if(configuration&&(mode==='fixed'||await benchmark()>35)){
-        await renderFixed(configuration);
-        return;
-      }
+    message('Menyiapkan ekspor MP4…');
+    const useFixed=mode==='fixed'||(mode==='auto'&&(!mp4Type||await benchmark()>35));
+    const media=(useFixed||!mp4Type)?await prepareMp4():null;
+    if(media&&useFixed){
+      await renderFixed(media);
+      return;
     }
+    if(mode==='fixed'||(!media&&!mp4Type)) throw new Error('Ekspor MP4 memerlukan dukungan encoder H.264. Coba Chrome atau Edge desktop terbaru.');
     if(!canvas.captureStream) throw new Error('Perekaman canvas tidak tersedia. Coba Chrome atau Edge desktop.');
     const ctx=await audio.ready();
     audio.prepareSound(episode);
     const previewTime=time;
     video=canvas.captureStream(FPS);
     const stream=new MediaStream([...video.getVideoTracks(),...audio.stream().getAudioTracks()]);
-    const recorder=recorderFor(stream);
-    const job={recorder,video,previewTime,chunks:[],frames:0,cancelled:false,finishing:false};
+    const recorder=recorderFor(stream,mp4Type);
+    const job={recorder,video,previewTime,mp4Type,media,chunks:[],frames:0,cancelled:false,finishing:false,controller:new AbortController()};
     recording=job;busy=false;
     time=0;
     draw();
@@ -352,20 +386,7 @@ async function record(){
       restorePreview(job);
       message('Rekaman gagal. Coba tutup tab berat atau gunakan Chrome/Edge desktop.',true);
     };
-    recorder.onstop=()=>{
-      if(recording!==job) return;
-      const type=job.chunks[0]?.type||recorder.mimeType||'video/webm';
-      const blob=new Blob(job.chunks,{type});
-      restorePreview(job);
-      if(job.cancelled) return;
-      if(!blob.size){
-        message('Browser menghasilkan file kosong. Coba Chrome atau Edge desktop.',true);
-        return;
-      }
-      const ext=type.includes('mp4')?'mp4':'webm';
-      saveVideo(blob,ext);
-      if(job.frames<episode.duration*FPS*.9) message('Video selesai. Rekaman real-time melewatkan frame. Pilih Render 30 fps tetap untuk hasil stabil.');
-    };
+    recorder.onstop=()=>finishLiveRecording(job);
     recorder.start(500);
     video.getVideoTracks()[0].requestFrame?.();
     $('progress').value=0;$('progress').hidden=false;
@@ -375,7 +396,7 @@ async function record(){
     pause();
     if(recording) {
       const job=recording;job.cancelled=true;
-      if(job.recorder.state!=='inactive') job.recorder.stop();
+      if(job.recorder&&job.recorder.state!=='inactive') job.recorder.stop();
       restorePreview(job);
     }else{
       video?.getTracks().forEach(track=>track.stop());
@@ -444,7 +465,7 @@ $('safe-mode').addEventListener('change',event=>{$('safe').hidden=!event.target.
 $('record').addEventListener('click',record);
 $('cancel').addEventListener('click',()=>{endRecording(true);message('Rekaman dibatalkan.');});
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden&&recording&&!recording.fixed&&!recording.finishing){
+  if(document.hidden&&recording&&!recording.fixed&&!recording.converting&&!recording.finishing){
     endRecording(true);message('Ekspor dihentikan karena tab tidak aktif. Rekam ulang di tab aktif.',true);
   }
 });

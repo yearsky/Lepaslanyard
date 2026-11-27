@@ -421,13 +421,21 @@ export function makeAudio() {
     stream:()=>recording.stream};
 }
 
-export function recorderFor(stream) {
+const mp4RecorderTypes=[
+  'video/mp4;codecs=avc1,mp4a.40.2',
+  'video/mp4;codecs=avc1.420028,mp4a.40.2',
+];
+
+export function mp4RecorderType() {
+  return typeof MediaRecorder==='function'
+    ?mp4RecorderTypes.find(type=>MediaRecorder.isTypeSupported(type)):undefined;
+}
+
+export function recorderFor(stream, mp4Type) {
   if(typeof MediaRecorder!=='function') throw new Error('MediaRecorder tidak tersedia. Coba Chrome atau Edge.');
-  const mime=[
-    'video/webm;codecs=vp9,opus',
-    'video/mp4;codecs=avc1.420028,mp4a.40.2',
-    'video/webm;codecs=vp8,opus','video/webm','video/mp4',
+  const mime=mp4Type??[
+    'video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm','video/mp4',
   ].find(type=>MediaRecorder.isTypeSupported(type));
-  const recorder=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:12_000_000,audioBitsPerSecond:192_000});
-  return recorder;
+  if(!mime) throw new Error('Browser tidak mendukung perekaman video dengan audio.');
+  return new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:12_000_000,audioBitsPerSecond:192_000});
 }

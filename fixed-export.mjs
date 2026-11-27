@@ -1,82 +1,102 @@
-import { ArrayBufferTarget, Muxer } from './vendor/webm-muxer/webm-muxer.mjs';
 import { FPS, WIDTH, HEIGHT } from './compositor.mjs';
 import { analyseRenderedAudio } from './audio.mjs';
 
-const audioConfig={codec:'opus',sampleRate:48000,numberOfChannels:1,bitrate:128000};
-const videoOptions=[
-  {codec:'vp09.00.40.08',mux:'V_VP9'},
-  {codec:'vp8',mux:'V_VP8'},
-];
+const videoEncoding={codec:'avc',bitrate:8_000_000};
+const audioEncoding={codec:'aac',bitrate:160_000};
 
-export async function fixedConfiguration(){
-  if(typeof VideoEncoder!=='function'||typeof AudioEncoder!=='function') return null;
-  const audio=await AudioEncoder.isConfigSupported(audioConfig);
-  if(!audio.supported) return null;
-  for(const {codec,mux} of videoOptions){
-    const video=await VideoEncoder.isConfigSupported({
-      codec,width:WIDTH,height:HEIGHT,bitrate:8_000_000,framerate:FPS,latencyMode:'quality',
-    });
-    if(video.supported) return {video:video.config,audio:audio.config,mux};
+export async function prepareMp4(){
+  const media=await import('mediabunny');
+  const videoOptions={width:WIDTH,height:HEIGHT,frameRate:FPS,bitrate:videoEncoding.bitrate};
+  if(!await media.canEncodeVideo(videoEncoding.codec,videoOptions)) return null;
+  const audioOptions={sampleRate:48000,numberOfChannels:1,bitrate:audioEncoding.bitrate};
+  if(!await media.canEncodeAudio(audioEncoding.codec,audioOptions)){
+    const {registerAacEncoder}=await import('./vendor/mediabunny/mediabunny-aac-encoder.min.mjs');
+    registerAacEncoder();
   }
-  return null;
+  return media;
+}
+
+function mp4Output(media){
+  return new media.Output({
+    format:new media.Mp4OutputFormat({fastStart:'in-memory'}),
+    target:new media.BufferTarget(),
+  });
+}
+
+function mp4File(output){
+  return new Blob([output.target.buffer],{type:'video/mp4'});
 }
 
 const handBack=()=>new Promise(resolve=>setTimeout(resolve,0));
 
-export async function exportFixed({configuration,mix,canvas,episode,draw,progress,cancelled}){
-  const target=new ArrayBufferTarget();
-  const mux=new Muxer({
-    target,
-    video:{codec:configuration.mux,width:WIDTH,height:HEIGHT,frameRate:FPS},
-    audio:{codec:'A_OPUS',sampleRate:48000,numberOfChannels:1},
-  });
-  let failure;
-  const error=err=>{failure=err;};
-  function check(){
-    if(failure) throw failure;
-    if(cancelled()) throw new DOMException('Rekaman dibatalkan.','AbortError');
-  }
+export async function exportFixed({media,mix,canvas,episode,draw,progress,signal}){
   const {mix:pcm,voice:voicePCM}=await mix();
-  check();
+  signal.throwIfAborted();
   const voice=analyseRenderedAudio(voicePCM);
-  const video=new VideoEncoder({output:(chunk,meta)=>mux.addVideoChunk(chunk,meta),error});
-  const audio=new AudioEncoder({output:(chunk,meta)=>mux.addAudioChunk(chunk,meta),error});
+  const output=mp4Output(media);
+  const video=new media.CanvasSource(canvas,videoEncoding);
+  const audio=new media.AudioBufferSource(audioEncoding);
+  output.addVideoTrack(video,{frameRate:FPS});
+  output.addAudioTrack(audio);
+  const cancel=()=>{void output.cancel().catch(()=>{});};
+  signal.addEventListener('abort',cancel,{once:true});
   try{
-    video.configure(configuration.video);
-    audio.configure(configuration.audio);
-    const samples=pcm.getChannelData(0);
-    const count=Math.ceil(episode.duration*FPS);
-    let offset=0;
-    function encodeAudioUntil(time){
-      const end=Math.min(samples.length,Math.ceil(time*pcm.sampleRate));
-      while(offset<end){
-        const frames=Math.min(960,samples.length-offset);
-        const data=new AudioData({format:'f32-planar',sampleRate:pcm.sampleRate,
-          numberOfChannels:1,numberOfFrames:frames,timestamp:Math.round(offset*1e6/pcm.sampleRate),
-          data:samples.subarray(offset,offset+frames)});
-        try{audio.encode(data);}finally{data.close();}
-        offset+=frames;
-      }
-    }
-    for(let i=0;i<count;i++){
-      check();
+    await output.start();
+    // Feed audio while drawing video so that neither track waits for the other.
+    let audioError;
+    const audioDone=audio.add(pcm).catch(error=>{audioError=error;});
+    const frames=Math.ceil(episode.duration*FPS);
+    for(let i=0;i<frames;i++){
+      signal.throwIfAborted();
+      if(audioError) throw audioError;
       const time=i/FPS;
-      encodeAudioUntil(time+1/FPS);
       draw(time,voice);
-      const pts=Math.round(i*1e6/FPS);
-      const frame=new VideoFrame(canvas,{timestamp:pts,duration:Math.round((i+1)*1e6/FPS)-pts});
-      try{video.encode(frame,{keyFrame:i%(FPS*2)===0});}finally{frame.close();}
-      progress(i+1,count);
-      while(video.encodeQueueSize>5||audio.encodeQueueSize>20){await handBack();check();}
+      await video.add(time,1/FPS);
+      progress(i+1,frames);
       if(i%2===0) await handBack();
     }
-    encodeAudioUntil(episode.duration);
-    await Promise.all([video.flush(),audio.flush()]);
-    check();
-    mux.finalize();
-    return new Blob([target.buffer],{type:'video/webm'});
+    await audioDone;
+    if(audioError) throw audioError;
+    await output.finalize();
+    signal.throwIfAborted();
+    return mp4File(output);
   }finally{
-    if(video.state!=='closed') video.close();
-    if(audio.state!=='closed') audio.close();
+    signal.removeEventListener('abort',cancel);
+    if(output.state!=='finalized') await output.cancel().catch(()=>{});
+  }
+}
+
+export async function convertRecordingToMp4(media,blob,{progress,signal}){
+  signal.throwIfAborted();
+  const input=new media.Input({
+    formats:[media.WEBM,media.MP4],
+    source:new media.BlobSource(blob),
+  });
+  try{
+    const output=mp4Output(media);
+    const conversion=await media.Conversion.init({
+      input,output,tracks:'primary',
+      video:{...videoEncoding,keyFrameInterval:2},
+      audio:{...audioEncoding,sampleRate:48000},
+      showWarnings:false,
+    });
+    if(!conversion.isValid||conversion.utilizedTracks.length!==2){
+      await conversion.cancel();
+      throw new Error('Rekaman tidak memiliki trek gambar dan audio yang bisa dikonversi.');
+    }
+    conversion.onProgress=progress;
+    const cancel=()=>{void conversion.cancel().catch(()=>{});};
+    signal.addEventListener('abort',cancel,{once:true});
+    try{
+      if(signal.aborted) await conversion.cancel();
+      signal.throwIfAborted();
+      await conversion.execute();
+      signal.throwIfAborted();
+      return mp4File(output);
+    }finally{
+      signal.removeEventListener('abort',cancel);
+    }
+  }finally{
+    input.dispose();
   }
 }
