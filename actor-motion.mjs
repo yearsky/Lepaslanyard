@@ -526,6 +526,11 @@ function glanceAt(x, shot, focal, time, seed, weights) {
   ];
 }
 
+function hasGazeCue(shot) {
+  return shot?.cues?.some(({ weights }) =>
+    Object.hasOwn(weights, 'lookLeft') || Object.hasOwn(weights, 'lookRight'));
+}
+
 function applyBody(actor, posture, pose, head, glanceYaw, time, seed, walk, priorPose, blend) {
   const { work, joints } = actor;
   if (!walk) refreshModelSpace(actor);
@@ -592,7 +597,8 @@ export function animateActor(actor, id, shot, time, voice, seed, scene = 'warkop
   weights.blink_R = Math.max(weights.blink_R ?? 0, blink);
 
   const glance = glanceAt(x, shot, focal, time, seed, weights);
-  const previousGlance = prior ? glanceAt(x, previousShot, prior.focal, time, seed, presets[prior.preset]) : null;
+  const blendGlance = prior && !hasGazeCue(previousShot) && !hasGazeCue(shot);
+  const previousGlance = blendGlance ? glanceAt(x, previousShot, prior.focal, time, seed, presets[prior.preset]) : null;
   const [lookLeft, lookRight, glanceYaw] = previousGlance ? blendAxes(previousGlance, glance, blend) : glance;
   weights.lookLeft = lookLeft;
   weights.lookRight = lookRight;
