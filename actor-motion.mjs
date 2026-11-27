@@ -200,6 +200,34 @@ function setupLeg(bones, side, worldToModel, modelRotationInverse) {
   };
 }
 
+function setupCollarOpening(model, chest) {
+  const openings = [];
+  model.traverse(mesh => {
+    if (!mesh.isSkinnedMesh || !mesh.material.name.endsWith(' · skin')) return;
+    const { position, normal, skinIndex, skinWeight } = mesh.geometry.attributes;
+    const chestIndex = mesh.skeleton.bones.indexOf(chest);
+    const vertices = [];
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i);
+      const y = position.getY(i);
+      const z = position.getZ(i);
+      // The open shirt insert is the chest-weighted skin in front of the neck.
+      if (Math.abs(x) > .067 || y < 1.075 || y > 1.120 || z < .043 ||
+          skinIndex.getX(i) !== chestIndex || skinWeight.getX(i) < .999) continue;
+      const top = smooth(y, 1.075, 1.110);
+      const restNormal = new THREE.Vector3().fromBufferAttribute(normal, i);
+      // Match the curvature of the exposed throat at the top of the insert.
+      // Both sides of the beveled insert are present in the original mesh.
+      const throatNormal = new THREE.Vector3(7 * x, .30, 1).normalize().multiplyScalar(Math.sign(restNormal.z));
+      const blend = top * smooth(Math.abs(restNormal.z), .42, .94);
+      const walkingNormal = restNormal.clone().lerp(throatNormal, blend).normalize();
+      vertices.push({ i, y, z, lift: .016 * top, depth: .011 * top, restNormal, walkingNormal });
+    }
+    if (vertices.length) openings.push({ position, normal, vertices });
+  });
+  return openings;
+}
+
 export function prepareActor(model, config) {
   const rig = bindFace(model);
   if (!rig.headPivot) throw new Error('HeadPivot tidak ditemukan untuk ' + config.name);
@@ -235,6 +263,8 @@ export function prepareActor(model, config) {
   const chestLiftAxis = localY.clone().applyQuaternion(joints.Spine.inverseBasis).divideScalar(chestParentScale);
   return {
     model, rig, brows, mouth, joints, config, legs, chestLiftAxis, chestRestPosition: chest.position.clone(),
+    headRestPosition: rig.headPivot.position.clone(), headRestScale: rig.headPivot.scale.clone(),
+    collarOpenings: setupCollarOpening(model, chest),
     hipsCenter, hipsRestPosition: hips.position.clone(), hipsModelToParent, hipsParentScale: parentScale,
     arms: Object.fromEntries(sides.map(side => [side, setupArm(bones, side, worldToModel, rotationInverse)])),
     work: {
@@ -246,6 +276,28 @@ export function prepareActor(model, config) {
       turn: new THREE.Quaternion(), roll: new THREE.Quaternion(), euler: new THREE.Euler(),
     },
   };
+}
+
+export function setWalkingHeadAndCollar(actor, walking) {
+  const { rig: { headPivot }, headRestPosition, headRestScale, collarOpenings } = actor;
+  headPivot.position.copy(headRestPosition);
+  headPivot.scale.copy(headRestScale);
+  if (walking) {
+    // The seated sculpt brings the chin down to the collar. Lift the whole
+    // head in rig space and shorten it slightly for the upright walk.
+    headPivot.position.y += .181;
+    headPivot.scale.multiply(new THREE.Vector3(.96, .92, .98));
+  }
+  for (const { position, normal, vertices } of collarOpenings) {
+    for (const { i, y, z, lift, depth, restNormal, walkingNormal } of vertices) {
+      position.setY(i, y + (walking ? lift : 0));
+      position.setZ(i, z + (walking ? depth : 0));
+      const direction = walking ? walkingNormal : restNormal;
+      normal.setXYZ(i, direction.x, direction.y, direction.z);
+    }
+    position.needsUpdate = true;
+    normal.needsUpdate = true;
+  }
 }
 
 function rotateJoint(joint, pitch, yaw, tilt, work) {

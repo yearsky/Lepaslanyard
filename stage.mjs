@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/three/GLTFLoader.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
-import { animateActor, prepareActor, WALK_PACE } from './actor-motion.mjs';
+import { animateActor, prepareActor, setWalkingHeadAndCollar, WALK_PACE } from './actor-motion.mjs';
 import { cast, clamp, getCameraEffectStart } from './episode.mjs';
 
 function random(seed) {
@@ -1005,9 +1005,9 @@ export async function createStage() {
     bima:{x:.56,z:-.055,yaw:-.10},
   };
   const sidewalkAngles={
-    cam_arif:{p:[-.28,1.48,2.03],target:[-.55,1.377,.09],fov:37},
-    cam_bima:{p:[.85,1.54,2.07],target:[.57,1.393,-.055],fov:35},
-    cam_damar:{p:[.23,1.53,1.96],target:[.01,1.381,-.24],fov:35},
+    cam_arif:{p:[-.28,1.52,2.03],target:[-.55,1.417,.09],fov:37},
+    cam_bima:{p:[.85,1.58,2.07],target:[.57,1.433,-.055],fov:35},
+    cam_damar:{p:[.23,1.57,1.96],target:[.01,1.421,-.24],fov:35},
     cam_wide:{p:[.438,1.36,3.86],target:[-.084,.842,-.13],fov:49.5},
   };
   let isWalking=false;
@@ -1031,6 +1031,7 @@ export async function createStage() {
       const {x,z,yaw}=walking?walkingPositions[id]:cast[id];
       model.position.set(x,0,z);
       model.rotation.y=yaw;
+      setWalkingHeadAndCollar(actors[id],walking);
     }
   }
 
