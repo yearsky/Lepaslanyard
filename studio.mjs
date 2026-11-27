@@ -57,11 +57,17 @@ function draw(useAudio=false, renderedVoice, useTimeline=Boolean(recording)){
   const shot=shotAt(episode,sample);
   const voice=audio.hasVoice(shot)?(renderedVoice?renderedVoice(sample):useAudio?audio.read(sample):{}):null;
   const episodeScene=episode.scene??'warkop';
+  const previousShot=shot&&shotAt(episode,shot.start-.000001);
   stage.draw({
-    shot,time:sample,voice,scene:useTimeline?episodeScene:$('scene-select').value||episodeScene,
+    shot,previousShot,time:sample,voice,scene:useTimeline?episodeScene:$('scene-select').value||episodeScene,
     selectedCamera:useTimeline?'':$('camera').value,pushIn:$('zoom').checked,
   });
   compose(composite,stage.canvas,shot,sample,$('subtitles').checked);
+  if(episode.fadeOut){
+    const fade=clamp((sample-episode.duration+episode.fadeOut)/episode.fadeOut);
+    composite.fillStyle='rgba(0,0,0,'+(fade*fade*(3-2*fade))+')';
+    composite.fillRect(0,0,canvas.width,canvas.height);
+  }
   updateTime(shot);
 }
 function resize(width,height){

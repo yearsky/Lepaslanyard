@@ -158,8 +158,14 @@ function musicMutePoints(shots){
   return muted.flatMap(([start,end])=>[[Math.max(0,start-.06),1],[start,0],[end,0],[end+.12,1]]);
 }
 
+function scheduleEndingFade(gain,episode,from,when){
+  const points=episode.fadeOut?[[episode.duration-episode.fadeOut,1],[episode.duration,0]]:[];
+  gain.cancelScheduledValues(when);
+  applyDucking(gain,points,from,when);
+}
+
 export function makeAudio() {
-  let context, analyser, recording, monitor, ambienceBus, sfxBus, bgmBus, wave, spectrum;
+  let context, analyser, recording, monitor, finalGain, ambienceBus, sfxBus, bgmBus, wave, spectrum;
   let master=null, bgm=null, laugh=null;
   const clips=new Map(), sources=new Map(), decodedVoice=new Map();
   let bundledVoice=new Map(), demoEnabled=true;
@@ -178,12 +184,14 @@ export function makeAudio() {
       spectrum=new Float32Array(analyser.frequencyBinCount);
       recording=context.createMediaStreamDestination();
       monitor=context.createGain();
+      finalGain=context.createGain();
+      finalGain.connect(recording);
+      finalGain.connect(monitor);
       ambienceBus=context.createGain();
       sfxBus=context.createGain();
       bgmBus=context.createGain();
       monitor.connect(context.destination);
-      const mix=mixCompressor(context,recording);
-      mix.connect(monitor);
+      const mix=mixCompressor(context,finalGain);
       for(const input of [analyser,ambienceBus,sfxBus,bgmBus]) input.connect(mix);
     }
     if(context.state==='suspended') await context.resume();
@@ -346,6 +354,7 @@ export function makeAudio() {
     stop();
     shape=voiceFilter();
     monitor.gain.value=Number(audible);
+    scheduleEndingFade(finalGain.gain,episode,from,when);
     setBus(ambienceBus,volume(ambience),false);
     setBus(sfxBus,Number(Boolean(sfx)),false);
     setBus(bgmBus,volume(bgmVolume),false);
@@ -362,7 +371,10 @@ export function makeAudio() {
     const samples=Math.ceil(sampleRate*episode.duration);
     const narration=new OfflineAudioContext(1,samples,sampleRate);
     const combined=new OfflineAudioContext(1,samples,sampleRate);
-    const mixBus=mixCompressor(combined,combined.destination);
+    const ending=combined.createGain();
+    ending.connect(combined.destination);
+    scheduleEndingFade(ending.gain,episode,0,0);
+    const mixBus=mixCompressor(combined,ending);
     const segments=voiceSegments(episode);
     scheduleVoice(segments,0,0,narration,narration.destination);
     scheduleVoice(segments,0,0,combined,mixBus);

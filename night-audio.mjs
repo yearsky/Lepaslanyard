@@ -123,6 +123,14 @@ function laughChuckle(samples) {
   }
 }
 
+function softChuckle(samples) {
+  laughChuckle(samples);
+  const release = .11 * soundRate;
+  for(let i=Math.max(0, samples.length-Math.ceil(release));i<samples.length;i++){
+    samples[i]*=(samples.length-i-1)/release;
+  }
+}
+
 function chakszzz(samples) {
   const next = noise(43827);
   let body = 0, edge = 0, phase = 0;
@@ -152,6 +160,7 @@ const effects = {
   outro_chime: {duration:.90, level:.43, synth:outroChime},
   laugh_chuckle: {duration:1.32, level:.59, synth:laughChuckle},
   chakszzz: {duration:.36, level:.65, synth:chakszzz},
+  soft_chuckle: {duration:.77, level:.29, synth:softChuckle},
 };
 
 const beat = 60/88;
@@ -318,6 +327,11 @@ export function makeNightSound() {
 
     if(ambience>0) play('night',0,ambience*.83,{loop:true,destination:ambienceOutput});
     if(!sfx) return;
+    function playAccent(name,at,until){
+      if(!Object.hasOwn(effects,name)) return;
+      const custom=name==='laugh_chuckle'?laughBuffer:undefined;
+      play(name,at,custom?.duration ? .74 : effects[name].level,{until,buffer:custom});
+    }
     let previousCamera='cam_wide';
     let previousEnd=0;
     for(const shot of episode.shots){
@@ -325,16 +339,12 @@ export function makeNightSound() {
         play('whoosh',previousEnd,effects.whoosh.level);
         previousCamera='cam_wide';
       }
-      if(shot.start>0 && shot.camera!==previousCamera) play('whoosh',shot.start,effects.whoosh.level);
-      const accent=shot.sfx??(shot.cameraEffect==='punch_zoom'?'pop_accent':'none');
-      if(accent==='laugh_chuckle'){
-        play(accent,shot.start+getSfxStart(shot),laughBuffer?.duration ? .74 : effects[accent].level,{
-          until:shot.end,
-          buffer:laughBuffer,
-        });
-      }else if(Object.hasOwn(effects,accent)){
-        play(accent,shot.start+getSfxStart(shot),effects[accent].level);
+      if(shot.start>0 && shot.camera!==previousCamera && shot.cameraEffect!=='pull_back'){
+        play('whoosh',shot.start,effects.whoosh.level);
       }
+      const accent=shot.sfx??(shot.cameraEffect==='punch_zoom'?'pop_accent':'none');
+      playAccent(accent,shot.start+getSfxStart(shot),accent==='laugh_chuckle'?shot.end:episode.duration);
+      for(const cue of shot.sfxCues??[]) playAccent(cue.name,shot.start+cue.at,shot.end);
       previousCamera=shot.camera;
       previousEnd=shot.end;
     }

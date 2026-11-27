@@ -119,6 +119,20 @@ const bodyPoses = {
       jawScale: .84 + .16 * lift,
     };
   },
+  small_chuckle(phase, seconds, id) {
+    const t = seconds - ({ damar: .34, bima: .51, arif: .65 }[id] ?? 0);
+    const smile = envelope(t, 0, .18, .76, 1.35);
+    const laugh = envelope(t, .06, .16, .58, .95);
+    const bounce = laugh * (.5 + .5 * Math.sin(2 * Math.PI * 4.8 * t));
+    return {
+      chest: [-.016 * bounce, 0, 0],
+      chestLift: .008 * bounce,
+      shrug: .042 * bounce,
+      head: [-.032 * smile, 0, .018 * smile],
+      chuckleSmile: smile,
+      chuckleJaw: .22 * bounce,
+    };
+  },
   shock_freeze(phase, seconds) {
     const jolt = envelope(seconds, 0, .11, .19, .47);
     const held = smooth(seconds, 0, .13) * (1 - smooth(phase, .82, 1));
@@ -479,13 +493,13 @@ function applyBody(actor, posture, pose, head, glanceYaw, time, seed, walk) {
   }
 }
 
-export function animateActor(actor, id, shot, time, voice, seed, scene = 'warkop', sceneTime = time) {
+export function animateActor(actor, id, shot, time, voice, seed, scene = 'warkop', sceneTime = time, previousShot) {
   const focal = shot?.speaker === id;
   const speaking = focal && Boolean(shot.text.trim());
   const seconds = shot ? Math.max(0, time - shot.start) : 0;
   const phase = shot ? clamp(seconds / (shot.end - shot.start)) : 0;
   const gesture = shot?.reactionGestures?.[id] ?? (focal ? shot.bodyGesture : null);
-  const pose = bodyPoses[gesture]?.(phase, seconds) ?? {};
+  const pose = bodyPoses[gesture]?.(phase, seconds, id) ?? {};
   const preset = shot?.reactions?.[id] ?? (focal ? shot.expression : actor.config.resting);
   const weights = speaking ? withoutArticulation(preset) : { ...presets[preset] };
   if (speaking) {
@@ -500,6 +514,21 @@ export function animateActor(actor, id, shot, time, voice, seed, scene = 'warkop
     if (!speaking) weights.mouth_O = .17 + .46 * held + .19 * shock;
   }
   if (!speaking && pose.jawScale !== undefined) weights.jawOpen = (weights.jawOpen ?? .52) * pose.jawScale;
+  if (!speaking && pose.chuckleSmile) {
+    const smile = pose.chuckleSmile;
+    weights.smile = Math.max(weights.smile ?? 0, .62 * smile);
+    weights.squint = Math.max(weights.squint ?? 0, .43 * smile);
+    weights.frown = (weights.frown ?? 0) * (1 - smile);
+    weights.browDown = (weights.browDown ?? 0) * (1 - .65 * smile);
+    weights.jawOpen = pose.chuckleJaw;
+  }
+  if (speaking && previousShot?.reactionGestures?.[id] === 'small_chuckle') {
+    const rest = presets[actor.config.resting];
+    const blend = smooth(seconds, 0, .22);
+    for (const key of ['smile', 'squint', 'frown', 'browUp']) {
+      weights[key] = (rest[key] ?? 0) * (1 - blend) + (weights[key] ?? 0) * blend;
+    }
+  }
   const blink = blinkWeight(seed, time);
   weights.blink_L = Math.max(weights.blink_L ?? 0, blink);
   weights.blink_R = Math.max(weights.blink_R ?? 0, blink);

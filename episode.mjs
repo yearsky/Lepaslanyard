@@ -15,9 +15,9 @@ export const presets = {
   KetawaSinis: { smile:1.0, squint:.85, jawOpen:.52, browUp:.25 },
 };
 export const motions = ['still','tired_shake','eager_nod','sarcastic_tilt','deadpan_turn'];
-export const gestures = ['idle','tired_explain','sarcastic_quotes','deadpan_chill','eager_lean','shock_freeze','laugh_chuckle'];
-export const sfxNames = ['none','vine_boom','record_scratch','ding','pop_accent','question_boing','outro_chime','laugh_chuckle','chakszzz'];
-export const cameraEffects = ['none','slow_push','punch_zoom','micro_shake'];
+export const gestures = ['idle','tired_explain','sarcastic_quotes','deadpan_chill','eager_lean','shock_freeze','laugh_chuckle','small_chuckle'];
+export const sfxNames = ['none','vine_boom','record_scratch','ding','pop_accent','question_boing','outro_chime','laugh_chuckle','chakszzz','soft_chuckle'];
+export const cameraEffects = ['none','slow_push','punch_zoom','micro_shake','pull_back'];
 
 export function getCameraEffectStart(shot) {
   if (shot.effectAt !== undefined) return shot.effectAt;
@@ -39,6 +39,9 @@ export function validateEpisode(input) {
   if (!Number.isFinite(input.duration) || input.duration <= 0 || input.duration > 600) {
     invalid('Duration harus lebih dari 0 dan maksimal 600 detik.');
   }
+  if (input.fadeOut!==undefined && (!Number.isFinite(input.fadeOut) || input.fadeOut<0 || input.fadeOut>input.duration)) {
+    invalid('fadeOut harus berada dalam durasi episode.');
+  }
   if (!Array.isArray(input.shots) || !input.shots.length) invalid('Episode harus punya minimal satu shot.');
   const ids = new Set();
   let prevEnd = 0;
@@ -48,6 +51,9 @@ export function validateEpisode(input) {
     ids.add(s.id);
     check(Number.isFinite(s.start) && Number.isFinite(s.end) && s.start >= prevEnd && s.end > s.start && s.end <= input.duration,
       'timestamp harus urut, tanpa tumpang tindih, dan berada dalam durasi episode.');
+    if (s.cameraEffect==='pull_back') {
+      check(index>0 && prevEnd===s.start, 'pull_back perlu shot sebelumnya yang langsung bersambung.');
+    }
     prevEnd = s.end;
     check(Object.hasOwn(cast,s.speaker) && cameras.includes(s.camera), 'speaker atau camera tidak dikenal.');
     check(Object.hasOwn(presets,s.expression) && motions.includes(s.headMotion), 'expression atau headMotion tidak dikenal.');
@@ -61,6 +67,16 @@ export function validateEpisode(input) {
         check(Number.isFinite(s[field]) && s[field] >= 0 && s[field] < s.end-s.start,
           field+' harus berada dalam durasi shot.');
       }
+    }
+    if (s.transitionDuration!==undefined) {
+      check(s.cameraEffect==='pull_back' && Number.isFinite(s.transitionDuration) &&
+        s.transitionDuration>0 && s.transitionDuration<=s.end-s.start-getCameraEffectStart(s),
+        'transitionDuration harus positif dan muat dalam shot pull_back setelah effectAt.');
+    }
+    if (s.sfxCues!==undefined) {
+      check(Array.isArray(s.sfxCues) && s.sfxCues.every(cue=>cue && cue.name!=='none' &&
+        sfxNames.includes(cue.name) && Number.isFinite(cue.at) && cue.at>=0 && cue.at<s.end-s.start),
+        'sfxCues perlu nama SFX dan waktu at di dalam shot.');
     }
     if (s.reactionGestures !== undefined) {
       check(s.reactionGestures && typeof s.reactionGestures === 'object' && !Array.isArray(s.reactionGestures)

@@ -1,10 +1,10 @@
 # Studio Produksi Video Vertikal 9:16 · @lepaslanyard
 
-Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, dan Damar. Paket ini mencakup tiga GLB ber-armature dengan pose dasar duduk, rig jari, dan 19 kontrol wajah asli. Pilot **Kita tuh keluarga** terbuka otomatis dengan sebelas shot dalam 47,46 detik. **Episode 02 — Trotoar** membuka **Revisi dikit** dengan sembilan shot dalam 40 detik.
+Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, dan Damar. Paket ini mencakup tiga GLB ber-armature dengan pose dasar duduk, rig jari, dan 19 kontrol wajah asli. Pilot **Kita tuh keluarga** terbuka otomatis dengan sebelas shot dalam 48,18 detik. **Episode 02 — Trotoar** membuka **Revisi dikit** dengan sembilan shot dalam 40 detik.
 
 ## Jalankan studio
 
-1. Ekstrak ZIP.
+1. Clone repo ini atau ekstrak ZIP.
 2. Buka terminal di folder yang berisi `index.html`, lalu jalankan:
 
    ```sh
@@ -19,7 +19,7 @@ Episode 01 memuat delapan klip dialog Indonesia. Arif dibawakan oleh **Bangnik -
 
 Kontrol **VO demo 3 karakter** aktif secara default pada Episode 01. Upload audio per dialog menggantikan klip demo atau master untuk shot itu. Upload master menggantikan seluruh kumpulan klip demo. Nonaktifkan checkbox untuk kembali ke animasi berbasis teks pada shot yang belum punya upload. Waktu subtitle pilot mengikuti VO demo dan bisa diubah lewat `wordTimings` jika kamu merekam ulang.
 
-Di ujung pilot, efek sintetis **chakszzz** terdengar pada detik 38,30 setelah ucapan “HRD”. Setelah ekor efek 0,36 detik, Damar menahan reaksi selama 3 detik dengan BGM dimatikan sementara. Closing Arif dimulai pada detik 41,66.
+Seusai “HRD”, **chakszzz** terdengar pada detik 38,30 dan kamera mundur dari close-up Damar ke wide ketiga karakter selama 1,28 detik. Mereka tertawa kecil di sela reaksi. BGM kembali saat Arif mulai closing pada detik 41,66. Kamera bertahan di wide, lalu gambar dan audio perlahan meredup di akhir.
 
 ## Siapkan VO dan periksa episode
 
@@ -83,9 +83,11 @@ Contoh episode pendek:
 - Tambahkan `audioOffset` dalam detik jika file VO per dialog punya bagian awal yang perlu dilewati.
 - Untuk mengarahkan wajah tanpa VO, tambahkan `cues`, misalnya `[{"time":0,"weights":{}},{"time":0.2,"weights":{"mouth_A":0.8}}]`. Waktu cue relatif terhadap awal shot. Gunakan nama kontrol dari `face-rig.mjs` dan bobot 0–1.
 
-- `bodyGesture` menerima `idle`, `tired_explain`, `sarcastic_quotes`, `deadpan_chill`, `eager_lean`, `shock_freeze`, atau `laugh_chuckle`. Gunakan `reactionGestures` untuk gestur selain pembicara, misalnya `{"bima":"shock_freeze"}`. Hilangkan isi `text` untuk shot reaksi tanpa subtitle.
-- `cameraEffect` menerima `none`, `slow_push`, `punch_zoom`, atau `micro_shake`. `effectAt` menentukan awal efek dalam detik relatif terhadap awal shot.
-- `sfx` menerima `none`, `vine_boom`, `record_scratch`, `ding`, `pop_accent`, `question_boing`, `outro_chime`, `laugh_chuckle`, atau `chakszzz`. Aksen mengikuti `effectAt`, dengan opsi `sfxAt` untuk memberi waktu relatif terpisah. `none` mematikan aksen shot, sementara whoosh pergantian kamera dikontrol oleh toggle SFX.
+- `bodyGesture` menerima `idle`, `tired_explain`, `sarcastic_quotes`, `deadpan_chill`, `eager_lean`, `shock_freeze`, `laugh_chuckle`, atau `small_chuckle`. Gunakan `reactionGestures` untuk gestur selain pembicara, misalnya `{"bima":"shock_freeze"}`. Hilangkan isi `text` untuk shot reaksi tanpa subtitle.
+- `cameraEffect` menerima `none`, `slow_push`, `punch_zoom`, `micro_shake`, atau `pull_back`. `pull_back` memakai frame terakhir shot yang langsung mendahuluinya dan bergerak ke kamera shot saat ini. Atur kecepatan dengan `transitionDuration` dalam detik. `effectAt` menentukan awal efek relatif terhadap awal shot.
+- `sfx` menerima `none`, `vine_boom`, `record_scratch`, `ding`, `pop_accent`, `question_boing`, `outro_chime`, `laugh_chuckle`, `chakszzz`, atau `soft_chuckle`. Aksen mengikuti `effectAt`, dengan opsi `sfxAt` untuk memberi waktu relatif terpisah. `none` mematikan aksen shot, sementara whoosh pergantian kamera dikontrol oleh toggle SFX.
+- Tambahkan SFX kedua melalui `sfxCues`, misalnya `[{ "name": "soft_chuckle", "at": 0.44 }]`.
+- `fadeOut` di tingkat episode menambahkan fade gambar dan campuran audio selama jumlah detik tersebut di ujung timeline.
 - `bgmMute: true` menurunkan BGM untuk sementara selama satu shot.
 - `voiceFile` opsional mengarah ke MP3 atau WAV lokal di folder `vo/`. File diputar dari awal shot, dengan dukungan `audioOffset` bila diperlukan.
 - `wordTimings` opsional berisi detik relatif dari awal shot untuk masing-masing kata. Contohnya, `"text":"Katanya kita keluarga."` cocok dengan `"wordTimings":[0.1,0.55,1.0]`. Ini memberi sinkronisasi sorotan yang lebih tepat untuk VO.

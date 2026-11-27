@@ -1034,12 +1034,10 @@ export async function createStage() {
     }
   }
 
-  function draw({shot,time,voice,selectedCamera,pushIn,scene:sceneName='warkop',sceneTime=time}){
-    const walking=sceneName==='trotoar';
-    setEnvironment(walking);
+  function cameraFrame(shot,shotTime,time,sceneTime,walking,selectedCamera,pushIn){
     const cameraName=selectedCamera||shot?.camera||'cam_wide';
     const angle=(walking?sidewalkAngles:angles)[cameraName];
-    const elapsed=shot?time-shot.start:0;
+    const elapsed=shot?shotTime-shot.start:0;
     const duration=shot?shot.end-shot.start:1;
     const effect=(selectedCamera&&selectedCamera!==shot?.camera)?'none':shot?.cameraEffect??'none';
     const start=shot?getCameraEffectStart(shot):0;
@@ -1056,13 +1054,42 @@ export async function createStage() {
     const quotes=actorGesture==='sarcastic_quotes';
     const explain=actorGesture==='tired_explain';
     const handRoom=quotes?-.046:explain?-.065:0;
-    camera.position.set(angle.p[0]+side,angle.p[1]+rise,angle.p[2]);
-    camera.lookAt(angle.target[0]+side*.30+handRoom,angle.target[1]+rise*.29+punch*.048,angle.target[2]);
-    camera.rotateZ(shake*.012*Math.sin((elapsed-start)*68));
-    camera.fov=angle.fov+(quotes?10.5:explain?3.0:0);
-    camera.zoom=1+push+punch*.28;
+    return {
+      position:[angle.p[0]+side,angle.p[1]+rise,angle.p[2]],
+      target:[angle.target[0]+side*.30+handRoom,angle.target[1]+rise*.29+punch*.048,angle.target[2]],
+      roll:shake*.012*Math.sin((elapsed-start)*68),
+      fov:angle.fov+(quotes?10.5:explain?3.0:0),
+      zoom:1+push+punch*.28,
+    };
+  }
+
+  function draw({shot,previousShot,time,voice,selectedCamera,pushIn,scene:sceneName='warkop',sceneTime=time}){
+    const walking=sceneName==='trotoar';
+    setEnvironment(walking);
+    const frame=cameraFrame(shot,time,time,sceneTime,walking,selectedCamera,pushIn);
+    if(!selectedCamera&&shot?.cameraEffect==='pull_back'&&previousShot){
+      const start=shot.start+getCameraEffectStart(shot);
+      const duration=shot.transitionDuration??Math.min(1.28,shot.end-start);
+      const progress=clamp((time-start)/duration);
+      if(progress<1){
+        // Keep the terminal lens settings of the prior shot while the ambient drift continues.
+        const previous=cameraFrame(previousShot,previousShot.end,time,sceneTime,walking,'',pushIn);
+        const ease=progress**3*(progress*(6*progress-15)+10);
+        const blend=(a,b)=>a+(b-a)*ease;
+        frame.position=previous.position.map((value,i)=>blend(value,frame.position[i]));
+        frame.target=previous.target.map((value,i)=>blend(value,frame.target[i]));
+        frame.roll=blend(previous.roll,frame.roll);
+        frame.fov=blend(previous.fov,frame.fov);
+        frame.zoom=blend(previous.zoom,frame.zoom);
+      }
+    }
+    camera.position.set(...frame.position);
+    camera.lookAt(...frame.target);
+    camera.rotateZ(frame.roll);
+    camera.fov=frame.fov;
+    camera.zoom=frame.zoom;
     camera.updateProjectionMatrix();
-    for(const [i,id] of Object.keys(cast).entries()) animateActor(actors[id],id,shot,time,voice,87+i*114,sceneName,sceneTime);
+    for(const [i,id] of Object.keys(cast).entries()) animateActor(actors[id],id,shot,time,voice,87+i*114,sceneName,sceneTime,previousShot);
     if(walking) sidewalk.update(sceneTime);
     else animateStreet(time);
     renderer.render(scene,camera);
