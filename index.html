@@ -22,6 +22,7 @@
       <div class="toolbar episode-picker" role="group" aria-label="Episode bawaan">
         <button type="button" data-episode="pilot-01.json" aria-pressed="false">Episode 01 — Warkop</button>
         <button type="button" data-episode="episode-02.json" aria-pressed="false">Episode 02 — Trotoar</button>
+        <button type="button" data-episode="episode-03.json" aria-pressed="false">Episode 03 — Minimarket</button>
       </div>
       <div class="toolbar">
         <label class="button secondary file-picker">Muat JSON<input type="file" accept=".json,application/json" id="episode-file"></label>
@@ -36,6 +37,7 @@
           <option value="">Kamera timeline</option>
           <option value="cam_arif">Arif</option><option value="cam_bima">Bima</option>
           <option value="cam_damar">Damar</option><option value="cam_wide">Wide</option>
+          <option id="minimarket-camera" value="cam_minimarket_wide" hidden disabled>Wide Minimarket</option>
         </select></label>
       </div>
       <div class="frame-wrap">
@@ -100,6 +102,7 @@
           <option value="">Ikuti scene episode</option>
           <option value="warkop">Warkop</option>
           <option value="trotoar">Trotoar</option>
+          <option value="minimarket">Minimarket ("INI TOKO")</option>
         </select>
         <label>Subtitle <input type="checkbox" id="subtitles" checked></label>
         <label>Safe Zone <input type="checkbox" id="safe-mode"></label>

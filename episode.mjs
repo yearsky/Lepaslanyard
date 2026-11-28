@@ -5,9 +5,9 @@ export const cast = {
   damar: { name:'Damar', color:'#ff976e', file:'03-damar.glb', x:0, z:-.18, yaw:.015, resting:'Skeptis' },
   bima: { name:'Bima', color:'#a8d8ff', file:'02-bima.glb', x:.66, z:.035, yaw:-.31, resting:'Netral' },
 };
-export const sceneNames = {warkop:'Warkop', trotoar:'Trotoar'};
+export const sceneNames = {warkop:'Warkop', trotoar:'Trotoar', minimarket:'Minimarket'};
 
-export const cameras = ['cam_arif','cam_bima','cam_damar','cam_wide'];
+export const cameras = ['cam_arif','cam_bima','cam_damar','cam_wide','cam_minimarket_wide'];
 export const presets = {
   ...expressions,
   Sarkas: { smile:.47, squint:.42, browUp:.46, lookRight:.17 },
@@ -17,11 +17,16 @@ export const presets = {
 export const motions = ['still','tired_shake','eager_nod','sarcastic_tilt','deadpan_turn'];
 export const gestures = ['idle','tired_explain','sarcastic_quotes','deadpan_chill','eager_lean','shock_freeze','laugh_chuckle','small_chuckle'];
 export const sfxNames = ['none','vine_boom','record_scratch','ding','pop_accent','question_boing','outro_chime','laugh_chuckle','chakszzz','soft_chuckle'];
-export const cameraEffects = ['none','slow_push','punch_zoom','micro_shake','pull_back'];
+export const cameraEffects = ['none','slow_push','punch_zoom','micro_shake','pull_back','establishing_zoom'];
 
 export function getCameraEffectStart(shot) {
   if (shot.effectAt !== undefined) return shot.effectAt;
   return shot.cameraEffect === 'punch_zoom' ? (shot.end-shot.start)*.64 : 0;
+}
+
+export function getCameraTransitionDuration(shot) {
+  const fallback = shot.cameraEffect === 'establishing_zoom' ? 3.4 : 1.28;
+  return shot.transitionDuration ?? Math.min(fallback,shot.end-shot.start-getCameraEffectStart(shot));
 }
 
 export const getSfxStart = shot => shot.sfxAt ?? getCameraEffectStart(shot);
@@ -34,7 +39,7 @@ export function validateEpisode(input) {
     invalid('Episode harus punya title.');
   }
   if (input.scene!==undefined && (typeof input.scene!=='string' || !Object.hasOwn(sceneNames,input.scene))) {
-    invalid('Scene harus warkop atau trotoar.');
+    invalid('Scene harus warkop, trotoar, atau minimarket.');
   }
   if (!Number.isFinite(input.duration) || input.duration <= 0 || input.duration > 600) {
     invalid('Duration harus lebih dari 0 dan maksimal 600 detik.');
@@ -60,6 +65,8 @@ export function validateEpisode(input) {
     check(typeof s.text === 'string' && s.text.length <= 1800, 'text harus berupa string (maksimal 1800 karakter).');
     check(s.bodyGesture === undefined || gestures.includes(s.bodyGesture), 'bodyGesture tidak dikenal.');
     check(s.cameraEffect === undefined || cameraEffects.includes(s.cameraEffect), 'cameraEffect tidak dikenal.');
+    check(input.scene==='minimarket'||(s.camera!=='cam_minimarket_wide'&&s.cameraEffect!=='establishing_zoom'),
+      'cam_minimarket_wide dan establishing_zoom perlu scene minimarket.');
     check(s.sfx === undefined || sfxNames.includes(s.sfx), 'sfx tidak dikenal.');
     check(s.bgmMute === undefined || typeof s.bgmMute==='boolean', 'bgmMute harus true atau false.');
     for (const field of ['effectAt','sfxAt']) {
@@ -69,9 +76,9 @@ export function validateEpisode(input) {
       }
     }
     if (s.transitionDuration!==undefined) {
-      check(s.cameraEffect==='pull_back' && Number.isFinite(s.transitionDuration) &&
+      check((s.cameraEffect==='pull_back'||s.cameraEffect==='establishing_zoom') && Number.isFinite(s.transitionDuration) &&
         s.transitionDuration>0 && s.transitionDuration<=s.end-s.start-getCameraEffectStart(s),
-        'transitionDuration harus positif dan muat dalam shot pull_back setelah effectAt.');
+        'transitionDuration perlu pull_back atau establishing_zoom dan harus positif serta muat setelah effectAt.');
     }
     if (s.sfxCues!==undefined) {
       check(Array.isArray(s.sfxCues) && s.sfxCues.every(cue=>cue && cue.name!=='none' &&

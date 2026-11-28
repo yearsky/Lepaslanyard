@@ -1,6 +1,6 @@
 # Studio Produksi Video Vertikal 9:16 · @lepaslanyard
 
-Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, dan Damar. Paket ini mencakup tiga GLB ber-armature dengan pose dasar duduk, rig jari, dan 19 kontrol wajah asli. Pilot **Kita tuh keluarga** terbuka otomatis dengan sebelas shot dalam 46,82 detik. **Episode 02 — Trotoar** membuka **Revisi dikit** dengan sembilan shot dalam 40 detik.
+Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, dan Damar. Paket ini mencakup tiga GLB ber-armature dengan pose dasar duduk, rig jari, dan 19 kontrol wajah asli. Pilot **Kita tuh keluarga** terbuka otomatis dengan sebelas shot dalam 46,82 detik. **Episode 02 — Trotoar** membuka **Revisi dikit** dalam 40 detik. **Episode 03 — Minimarket** membuka **Izin sakit hari Senin** dalam 42,5 detik.
 
 ## Jalankan studio
 
@@ -13,11 +13,11 @@ Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, 
 
 3. Buka <http://localhost:8000>. Chrome atau Edge desktop direkomendasikan. Browser perlu mendukung WebGL 2. Studio menggunakan file lokal dari `vendor/` dan tetap berjalan tanpa Internet, npm, dan Blender.
 
-## VO demo Episode 01 dan 02
+## VO episode
 
 Episode 01 memuat delapan klip dialog Indonesia dari ElevenLabs TTS. Arif dibawakan oleh **Bangnik - Indonesia**, Bima oleh **Aldo**, dan Damar oleh **Baron**. Asetnya tersimpan di `vo/episode-01/`.
 
-Episode 02 siap menerima tujuh MP3 dengan suara ElevenLabs yang sama. Taruh file di `vo/episode-02/` sesuai nama pada panduan, atau unggah audio per dialog dari sidebar. Selama menunggu file, dialog memakai animasi mulut dan subtitle berbasis teks, dengan SFX dan backsound tetap diputar. [Nama file dan durasi shot](vo/episode-02/README.md)
+Episode 02 dan 03 masing-masing siap menerima tujuh MP3 dengan suara ElevenLabs yang sama. Taruh file di folder VO episode sesuai panduan, atau unggah audio per dialog dari sidebar. Selama menunggu file, dialog memakai animasi mulut dan subtitle berbasis teks, dengan SFX dan backsound tetap diputar. [Panduan VO Episode 02](vo/episode-02/README.md) · [Panduan VO Episode 03](vo/episode-03/README.md)
 
 Kontrol **VO demo 3 karakter** aktif secara default saat klip lokal tersedia. Di Episode 01, waktu perkiraan dari transkripsi Whisper mengatur sorotan kata pada subtitle dan bentuk mulut, termasuk vokal panjang dan penutupan bibir pada M/B/P. Analisis level VO pada posisi timeline mengatur bukaan rahang dan menutup bibir saat jeda. Upload audio per dialog menggantikan klip demo atau master untuk shot itu. Upload master menggantikan seluruh kumpulan klip demo. VO yang diunggah memakai lip-sync berbasis analisis audio. Nonaktifkan checkbox untuk kembali ke animasi berbasis teks pada shot yang belum punya upload.
 
@@ -77,16 +77,16 @@ Contoh episode pendek:
 }
 ```
 
-- `scene` menentukan set dan pose dasar untuk satu episode. `warkop` memakai pose duduk, sementara `trotoar` memakai langkah kaki dan kamera tracking. JSON lama tanpa `scene` membuka Warkop.
+- `scene` menentukan set dan pose dasar untuk satu episode. `warkop` dan `minimarket` memakai rig duduk yang sama. `trotoar` memakai langkah kaki dan kamera tracking. JSON lama tanpa `scene` membuka Warkop.
 - `start` dan `end` menggunakan detik dari awal episode. Urutkan shot dan hindari overlap. Jeda di antara shot menampilkan kamera wide. Durasi maksimal 600 detik.
-- `speaker` menerima `arif`, `bima`, atau `damar`. Kamera menerima `cam_arif`, `cam_bima`, `cam_damar`, atau `cam_wide`.
+- `speaker` menerima `arif`, `bima`, atau `damar`. Kamera menerima `cam_arif`, `cam_bima`, `cam_damar`, atau `cam_wide`. `cam_minimarket_wide` tersedia pada Minimarket untuk melihat papan INI TOKO, parkiran, dan teras dalam satu frame.
 - Preset ekspresi adalah `Netral`, `Antusias`, `Lelah`, `Skeptis`, `Kaget`, `Sarkas`, `KetawaGetir`, dan `KetawaSinis`. Tambahkan `reactions`, misalnya `{"damar":"Skeptis","bima":"Kaget"}`, untuk mengatur ekspresi individu dalam satu shot.
 - Gerakan kepala menerima `still`, `tired_shake`, `eager_nod`, `sarcastic_tilt`, atau `deadpan_turn`. Karakter lain berkedip dan sesekali melirik pembicara.
 - Tambahkan `audioOffset` dalam detik jika file VO per dialog punya bagian awal yang perlu dilewati.
 - Untuk mengarahkan wajah tanpa VO, tambahkan `cues`, misalnya `[{"time":0,"weights":{}},{"time":0.2,"weights":{"mouth_A":0.8}}]`. Waktu cue relatif terhadap awal shot. Gunakan nama kontrol dari `face-rig.mjs` dan bobot 0–1.
 
 - `bodyGesture` menerima `idle`, `tired_explain`, `sarcastic_quotes`, `deadpan_chill`, `eager_lean`, `shock_freeze`, `laugh_chuckle`, atau `small_chuckle`. Gunakan `reactionGestures` untuk gestur selain pembicara, misalnya `{"bima":"shock_freeze"}`. Hilangkan isi `text` untuk shot reaksi tanpa subtitle.
-- `cameraEffect` menerima `none`, `slow_push`, `punch_zoom`, `micro_shake`, atau `pull_back`. `pull_back` memakai frame terakhir shot yang langsung mendahuluinya dan bergerak ke kamera shot saat ini. Atur kecepatan dengan `transitionDuration` dalam detik. `effectAt` menentukan awal efek relatif terhadap awal shot.
+- `cameraEffect` menerima `none`, `slow_push`, `punch_zoom`, `micro_shake`, `pull_back`, atau `establishing_zoom`. `pull_back` bergerak dari frame terakhir shot sebelumnya ke kamera shot saat ini. `establishing_zoom` khusus Minimarket bergerak dari `cam_minimarket_wide` ke kamera shot. Di Episode 03 perpindahan ini berlangsung 3,4 detik sambil dialog pembuka tetap berjalan dari detik 0. Atur durasi kedua transisi dengan `transitionDuration`. `effectAt` menentukan awal efek relatif terhadap awal shot.
 - `sfx` menerima `none`, `vine_boom`, `record_scratch`, `ding`, `pop_accent`, `question_boing`, `outro_chime`, `laugh_chuckle`, `chakszzz`, atau `soft_chuckle`. Aksen mengikuti `effectAt`, dengan opsi `sfxAt` untuk memberi waktu relatif terpisah. `none` mematikan aksen shot, sementara whoosh pergantian kamera dikontrol oleh toggle SFX.
 - Tambahkan SFX kedua melalui `sfxCues`, misalnya `[{ "name": "soft_chuckle", "at": 0.44 }]`.
 - `fadeOut` di tingkat episode menambahkan fade gambar dan campuran audio selama jumlah detik tersebut di ujung timeline.
@@ -108,4 +108,4 @@ Karakter menggunakan meter, sumbu Y ke atas, dan menghadap +Z di Three.js. Nama 
 
 ## Isi paket
 
-`index.html` dan `studio.mjs` untuk antarmuka, `stage.mjs` untuk set dan kamera, `actor-motion.mjs` untuk pose dan gestur, `episode.mjs`, `pilot-01.json`, dan `episode-02.json` untuk pencatatan shot, `audio.mjs` dan `fixed-export.mjs` untuk audio dan ekspor, serta `compositor.mjs` untuk compositing. `models/` memuat Arif, Bima, dan Damar. Three.js r179 serta Mediabunny dan encoder AAC versi 1.66.5 ada di `vendor/` dengan lisensinya.
+`index.html` dan `studio.mjs` untuk antarmuka, `stage.mjs` dan `minimarket.mjs` untuk set dan kamera, `actor-motion.mjs` untuk pose dan gestur, `episode.mjs` dan tiga file JSON episode untuk pencatatan shot, `audio.mjs` dan `fixed-export.mjs` untuk audio dan ekspor, serta `compositor.mjs` untuk compositing. `models/` memuat Arif, Bima, dan Damar. Three.js r179 serta Mediabunny dan encoder AAC versi 1.66.5 ada di `vendor/` dengan lisensinya.

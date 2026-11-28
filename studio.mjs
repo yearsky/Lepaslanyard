@@ -62,15 +62,22 @@ function faceForShot(shot, sample, useAudio, renderedVoice){
   if(renderedVoice) return renderedVoice(sample);
   return useAudio?audio.read(sample):{};
 }
+function previewScene() {
+  return $('scene-select').value||episode?.scene||'warkop';
+}
+function syncPreviewCamera() {
+  const wide=$('minimarket-camera');
+  wide.hidden=wide.disabled=previewScene()!=='minimarket';
+  if(wide.hidden&&$('camera').value===wide.value) $('camera').value='';
+}
 function draw(useAudio=false, renderedVoice, useTimeline=Boolean(recording)){
   if(!stage||!episode) return;
   const sample=Math.min(time,episode.duration-0.00001);
   const shot=shotAt(episode,sample);
   const voice=faceForShot(shot,sample,useAudio,renderedVoice);
-  const episodeScene=episode.scene??'warkop';
   const previousShot=shot&&shotAt(episode,shot.start-.000001);
   stage.draw({
-    shot,previousShot,time:sample,voice,scene:useTimeline?episodeScene:$('scene-select').value||episodeScene,
+    shot,previousShot,time:sample,voice,scene:useTimeline?(episode.scene??'warkop'):previewScene(),
     selectedCamera:useTimeline?'':$('camera').value,pushIn:$('zoom').checked,
   });
   compose(composite,stage.canvas,shot,sample,$('subtitles').checked);
@@ -124,7 +131,8 @@ function showTimeline(){
     const label=document.createElement('span');
     label.className='shot-label';
     const strong=document.createElement('strong');
-    const shotType=shot.camera==='cam_wide'?' · Wide':!shot.text.trim()?' · Reaksi':'';
+    const wide=shot.camera==='cam_wide'||shot.camera==='cam_minimarket_wide';
+    const shotType=wide?' · Wide':!shot.text.trim()?' · Reaksi':'';
     strong.textContent=name+shotType;
     const span=document.createElement('time');
     span.textContent=shot.start.toFixed(1)+'–'+shot.end.toFixed(1)+' s';
@@ -151,6 +159,7 @@ async function useEpisode(next, keepClips, presetFile='') {
   time=0;
   $('camera').value='';
   $('scene-select').value='';
+  syncPreviewCamera();
   for(const button of episodeButtons) button.setAttribute('aria-pressed',String(button.dataset.episode===presetFile));
   showTimeline();
   draw();
@@ -420,7 +429,11 @@ $('play').addEventListener('click',async()=>{
   finally{busy=false;refreshControls();}
 });
 $('seek').addEventListener('input',event=>jump(Number(event.target.value),true));
-for(const id of ['camera','scene-select','subtitles','zoom']) $(id).addEventListener('change',()=>{if(!clock) draw();});
+for(const id of ['camera','subtitles','zoom']) $(id).addEventListener('change',()=>{if(!clock) draw();});
+$('scene-select').addEventListener('change',()=>{
+  syncPreviewCamera();
+  if(!clock) draw();
+});
 $('ambience').addEventListener('input',()=>{
   $('ambience-value').value=$('ambience').value+'%';
   audio.setAmbienceVolume?.(Number($('ambience').value)/100);

@@ -1,0 +1,16 @@
+{
+  "title": "Izin sakit hari Senin",
+  "scene": "minimarket",
+  "duration": 42.5,
+  "shots": [
+    {"id":"01","start":0,"end":5,"speaker":"arif","camera":"cam_arif","cameraEffect":"establishing_zoom","transitionDuration":3.4,"expression":"Lelah","headMotion":"tired_shake","bodyGesture":"tired_explain","sfx":"none","text":"Gue tuh heran, kenapa ya izin sakit di hari Senin rasanya kayak lagi ngaku korupsi?","voiceFile":"vo/episode-03/01-arif.mp3"},
+    {"id":"02","start":5,"end":8.2,"speaker":"bima","camera":"cam_bima","cameraEffect":"slow_push","expression":"Antusias","headMotion":"eager_nod","bodyGesture":"eager_lean","sfx":"ding","text":"Lho, emang kenapa, Bang? Kalau sakit kan tinggal kabarin aja?","voiceFile":"vo/episode-03/02-bima.mp3"},
+    {"id":"03","start":8.2,"end":14.8,"speaker":"arif","camera":"cam_arif","cameraEffect":"punch_zoom","effectAt":4,"expression":"Sarkas","headMotion":"sarcastic_tilt","bodyGesture":"sarcastic_quotes","sfx":"vine_boom","text":"Masalahnya, sebelum kirim chat gue mikir dulu setengah jam... 'Nanti dikira bolos abis weekend nggak ya?' Ujung-ujungnya gue foto termometer biar kelihatan meyakinkan.","voiceFile":"vo/episode-03/03-arif.mp3"},
+    {"id":"04","start":14.8,"end":16.2,"speaker":"damar","camera":"cam_damar","cameraEffect":"punch_zoom","effectAt":0,"expression":"KetawaSinis","headMotion":"still","bodyGesture":"laugh_chuckle","sfx":"laugh_chuckle","text":""},
+    {"id":"05","start":16.2,"end":23,"speaker":"damar","camera":"cam_damar","cameraEffect":"punch_zoom","effectAt":4.4,"expression":"Skeptis","headMotion":"deadpan_turn","bodyGesture":"deadpan_chill","sfx":"pop_accent","text":"Paling bikin ngakak tuh kalimat penutupnya: 'Maaf banget ya Pak, kalau ada yang urgent tetep bisa dikabarin kok.' — lagi demam tiga sembilan masih aja takut nggak enakan.","voiceFile":"vo/episode-03/05-damar.mp3"},
+    {"id":"06","start":23,"end":27.5,"speaker":"bima","camera":"cam_bima","cameraEffect":"slow_push","expression":"Kaget","headMotion":"eager_nod","bodyGesture":"eager_lean","sfx":"question_boing","text":"Tapi mending masuk dulu nggak sih, Bang, biar atasan lihat kita beneran lemes?","voiceFile":"vo/episode-03/06-bima.mp3"},
+    {"id":"07","start":27.5,"end":35,"speaker":"damar","camera":"cam_damar","cameraEffect":"punch_zoom","effectAt":4.8,"expression":"Skeptis","headMotion":"deadpan_turn","bodyGesture":"deadpan_chill","sfx":"vine_boom","text":"Iya, masuk aja sambil batuk-batuk di ruang AC. Biar besoknya satu divisi tumbang bareng, baru deh bos percaya.","voiceFile":"vo/episode-03/07-damar.mp3"},
+    {"id":"08","start":35,"end":36.5,"speaker":"bima","camera":"cam_bima","cameraEffect":"micro_shake","expression":"Kaget","headMotion":"still","bodyGesture":"shock_freeze","sfx":"record_scratch","text":""},
+    {"id":"09","start":36.5,"end":42.5,"speaker":"arif","camera":"cam_wide","cameraEffect":"pull_back","transitionDuration":1.2,"expression":"KetawaGetir","reactions":{"arif":"KetawaGetir","damar":"Skeptis","bima":"Kaget"},"reactionGestures":{"bima":"shock_freeze"},"headMotion":"tired_shake","bodyGesture":"tired_explain","sfx":"outro_chime","text":"Lu kalau izin sakit pernah sampai foto obat atau termometer biar dipercaya nggak? Jujur di komen.","voiceFile":"vo/episode-03/09-arif.mp3"}
+  ]
+}

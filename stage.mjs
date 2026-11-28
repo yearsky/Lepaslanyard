@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/three/GLTFLoader.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 import { animateActor, prepareActor, WALK_PACE } from './actor-motion.mjs';
-import { cast, clamp, getCameraEffectStart } from './episode.mjs';
+import { cast, clamp, getCameraEffectStart, getCameraTransitionDuration } from './episode.mjs';
 import { applyCharacterLook, createSceneReflections, createSurfaceGrain } from './cinema-look.mjs';
+import { createMinimarket } from './minimarket.mjs';
 
 function random(seed) {
   return () => {
@@ -982,6 +983,18 @@ function createSidewalk(reflection) {
 
 const smooth=t=>{const u=clamp(t);return u*u*(3-2*u);};
 
+function blendCamera(from,to,progress){
+  const ease=progress**3*(progress*(6*progress-15)+10);
+  const blend=(a,b)=>a+(b-a)*ease;
+  return {
+    position:from.position.map((value,i)=>blend(value,to.position[i])),
+    target:from.target.map((value,i)=>blend(value,to.target[i])),
+    roll:blend(from.roll,to.roll),
+    fov:blend(from.fov,to.fov),
+    zoom:blend(from.zoom,to.zoom),
+  };
+}
+
 export async function createStage() {
   rnd=random(541);
   const scene=new THREE.Scene();
@@ -1091,11 +1104,33 @@ export async function createStage() {
     cam_damar:{p:[.23,1.57,1.96],target:[.01,1.381,-.24],fov:35},
     cam_wide:{p:[.438,1.36,3.86],target:[-.084,.842,-.13],fov:49.5},
   };
-  let isWalking;
-  function setEnvironment(walking){
-    if(walking===isWalking) return;
-    isWalking=walking;
-    warkop.visible=!walking;
+  const minimarketAngles={
+    ...angles,
+    cam_wide:{p:[.09,1.24,3.82],target:[.018,.73,-.12],fov:49.5},
+    cam_minimarket_wide:{p:[.13,2.48,9.3],target:[-.055,1.53,-.2],fov:48},
+  };
+  let activeScene;
+  let minimarket;
+  function setEnvironment(name){
+    if(name===activeScene) return;
+    activeScene=name;
+    const walking=name==='trotoar';
+    const shopping=name==='minimarket';
+    if(shopping&&!minimarket){
+      minimarket=createMinimarket(reflections.trotoar);
+      scene.add(minimarket.root);
+      softContact(minimarket.root,contact,0,.466,1.44,1.06,.55);
+      for(const cfg of Object.values(cast)){
+        softContact(minimarket.root,contact,cfg.x,cfg.z,.46,.46,.56);
+        for(const side of [-1,1]){
+          const x=side*.117,z=.353;
+          softContact(minimarket.root,contact,cfg.x+x*Math.cos(cfg.yaw)+z*Math.sin(cfg.yaw),
+            cfg.z+z*Math.cos(cfg.yaw)-x*Math.sin(cfg.yaw),.245,.282,.58);
+        }
+      }
+    }
+    if(minimarket) minimarket.root.visible=shopping;
+    warkop.visible=!walking&&!shopping;
     sidewalk.root.visible=walking;
     scene.background.setHex(walking?0x15283c:0x0d1722);
     scene.fog.color.setHex(walking?0x26384c:0x19202b);
@@ -1110,7 +1145,22 @@ export async function createStage() {
     fill.intensity=walking?.58:.48;
     rimLight.color.setHex(walking?0x8cbbe2:0x94b7ea);
     rimLight.intensity=walking?1.62:1.25;
-    const reflection=walking?reflections.trotoar:reflections.warkop;
+    if(shopping){
+      scene.background.setHex(0x112033);
+      scene.fog.color.setHex(0x1d2c3d);
+      scene.fog.density=.029;
+      hemi.color.setHex(0xd0e2f4);
+      hemi.groundColor.setHex(0x84868b);
+      hemi.intensity=.90;
+      warm.color.setHex(0xedf4ff);
+      warm.position.set(-2.1,3.45,2.65);
+      warm.intensity=1.72;
+      fill.color.setHex(0xffc78d);
+      fill.intensity=.55;
+      rimLight.color.setHex(0xe0edff);
+      rimLight.intensity=1.25;
+    }
+    const reflection=walking||shopping?reflections.trotoar:reflections.warkop;
     for(const material of reflectiveCharacterMaterials){
       if(Boolean(material.envMap)!==Boolean(reflection)) material.needsUpdate=true;
       material.envMap=reflection;
@@ -1122,17 +1172,19 @@ export async function createStage() {
     }
   }
 
-  function cameraFrame(shot,shotTime,time,sceneTime,walking,selectedCamera,pushIn){
+  function cameraFrame(shot,shotTime,time,sceneTime,sceneName,selectedCamera,pushIn){
+    const walking=sceneName==='trotoar';
     const cameraName=selectedCamera||shot?.camera||'cam_wide';
-    const angle=(walking?sidewalkAngles:angles)[cameraName];
+    const presets=walking?sidewalkAngles:sceneName==='minimarket'?minimarketAngles:angles;
+    const angle=presets[cameraName]??presets.cam_wide;
     const elapsed=shot?shotTime-shot.start:0;
     const duration=shot?shot.end-shot.start:1;
     const effect=(selectedCamera&&selectedCamera!==shot?.camera)?'none':shot?.cameraEffect??'none';
     const start=shot?getCameraEffectStart(shot):0;
-    const slow=effect==='slow_push' || (effect==='none'&&cameraName==='cam_wide'&&pushIn&&shot?.cameraEffect===undefined);
+    const wide=cameraName==='cam_wide'||cameraName==='cam_minimarket_wide';
+    const slow=effect==='slow_push' || (effect==='none'&&wide&&pushIn&&shot?.cameraEffect===undefined);
     const punch=effect==='punch_zoom'?smooth((elapsed-start)/.13):0;
     const shake=effect==='micro_shake'&&elapsed>=start?clamp(1-(elapsed-start)/.3)**1.3:0;
-    const wide=cameraName==='cam_wide';
     const push=slow&&(!wide||pushIn!==false)?smooth((elapsed-start)/Math.max(.001,duration-start))*(wide?.044:.087):0;
     const tracking=walking?.023*Math.sin(TAU*sceneTime*.43):0;
     const side=.004*Math.sin(time*1.30)+shake*.017*Math.sin((elapsed-start)*79)+tracking;
@@ -1152,23 +1204,17 @@ export async function createStage() {
   }
 
   function draw({shot,previousShot,time,voice,selectedCamera,pushIn,scene:sceneName='warkop',sceneTime=time}){
-    const walking=sceneName==='trotoar';
-    setEnvironment(walking);
-    const frame=cameraFrame(shot,time,time,sceneTime,walking,selectedCamera,pushIn);
-    if(!selectedCamera&&shot?.cameraEffect==='pull_back'&&previousShot){
+    setEnvironment(sceneName);
+    let frame=cameraFrame(shot,time,time,sceneTime,sceneName,selectedCamera,pushIn);
+    const establishing=sceneName==='minimarket'&&shot?.cameraEffect==='establishing_zoom';
+    if(!selectedCamera&&(establishing||(shot?.cameraEffect==='pull_back'&&previousShot))){
       const start=shot.start+getCameraEffectStart(shot);
-      const duration=shot.transitionDuration??Math.min(1.28,shot.end-start);
-      const progress=clamp((time-start)/duration);
+      const progress=clamp((time-start)/getCameraTransitionDuration(shot));
       if(progress<1){
-        // Keep the terminal lens settings of the prior shot while the ambient drift continues.
-        const previous=cameraFrame(previousShot,previousShot.end,time,sceneTime,walking,'',pushIn);
-        const ease=progress**3*(progress*(6*progress-15)+10);
-        const blend=(a,b)=>a+(b-a)*ease;
-        frame.position=previous.position.map((value,i)=>blend(value,frame.position[i]));
-        frame.target=previous.target.map((value,i)=>blend(value,frame.target[i]));
-        frame.roll=blend(previous.roll,frame.roll);
-        frame.fov=blend(previous.fov,frame.fov);
-        frame.zoom=blend(previous.zoom,frame.zoom);
+        const from=establishing
+          ?cameraFrame(shot,start,start,sceneTime+start-time,sceneName,'cam_minimarket_wide',pushIn)
+          :cameraFrame(previousShot,previousShot.end,time,sceneTime,sceneName,'',pushIn);
+        frame=blendCamera(from,frame,progress);
       }
     }
     camera.position.set(...frame.position);
@@ -1178,10 +1224,10 @@ export async function createStage() {
     camera.zoom=frame.zoom;
     camera.updateProjectionMatrix();
     for(const [i,id] of Object.keys(cast).entries()) animateActor(actors[id],id,shot,time,voice,87+i*114,sceneName,sceneTime,previousShot);
-    if(walking) {
+    if(sceneName==='trotoar') {
       for(const update of updateFootContacts) update();
       sidewalk.update(sceneTime);
-    }
+    }else if(sceneName==='minimarket') minimarket.update(sceneTime);
     else animateStreet(time);
     renderer.render(scene,camera);
   }
