@@ -4,7 +4,7 @@ import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 import { animateActor, prepareActor, WALK_PACE } from './actor-motion.mjs';
 import { cast, clamp, getCameraEffectStart, getCameraTransitionDuration } from './episode.mjs';
 import { applyCharacterLook, createSceneReflections, createSurfaceGrain } from './cinema-look.mjs';
-import { createMinimarket } from './minimarket.mjs';
+import { createMinimarket, minimarketSeating, minimarketTable } from './minimarket.mjs';
 
 function random(seed) {
   return () => {
@@ -98,7 +98,8 @@ function table(scene) {
 
 function softContact(scene,texture,x,z,w,d,strength=.76){
   const shadow=component(scene,new THREE.PlaneGeometry(w,d),unlit(0x101115,{
-    alphaMap:texture,transparent:true,opacity:strength,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2
+    alphaMap:texture,transparent:true,opacity:strength,depthWrite:false,
+    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
   }),x,.005,z);
   shadow.rotation.x=-Math.PI/2;
   return shadow;
@@ -1009,7 +1010,7 @@ export async function createStage() {
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   const reflections=createSceneReflections(renderer);
   const surfaceGrain=createSurfaceGrain();
-  const camera=new THREE.PerspectiveCamera(30,9/16,.04,42);
+  const camera=new THREE.PerspectiveCamera(30,9/16,.15,65);
   const actors={};
   const modelRoots={};
   const reflectiveCharacterMaterials=[];
@@ -1058,6 +1059,7 @@ export async function createStage() {
   const hemi=new THREE.HemisphereLight();
   scene.add(hemi);
   const warm=key(scene,0xffd5ad,2.0,[-2.1,3.15,3.2]);
+  scene.add(warm.target);
   warm.castShadow=true;
   Object.assign(warm.shadow.camera,{left:-2.4,right:2.4,top:2.25,bottom:-2.25,near:.3,far:8.1});
   warm.shadow.camera.updateProjectionMatrix();
@@ -1104,10 +1106,16 @@ export async function createStage() {
     cam_damar:{p:[.23,1.57,1.96],target:[.01,1.381,-.24],fov:35},
     cam_wide:{p:[.438,1.36,3.86],target:[-.084,.842,-.13],fov:49.5},
   };
+  const terraceArif=minimarketSeating.arif;
+  const terraceBima=minimarketSeating.bima;
+  const terraceDamar=minimarketSeating.damar;
+  const {x:terraceX,z:terraceZ}=minimarketTable;
   const minimarketAngles={
-    ...angles,
-    cam_wide:{p:[.09,1.24,3.82],target:[.018,.73,-.12],fov:49.5},
-    cam_minimarket_wide:{p:[.13,2.48,9.3],target:[-.055,1.53,-.2],fov:48},
+    cam_arif:{p:[terraceArif.x+.67,1.34,terraceArif.z+1.93],target:[terraceArif.x+.01,1.16,terraceArif.z+.025],fov:37},
+    cam_bima:{p:[terraceBima.x-.61,1.31,terraceBima.z+1.90],target:[terraceBima.x-.008,1.173,terraceBima.z+.035],fov:36},
+    cam_damar:{p:[terraceDamar.x-.09,1.34,terraceDamar.z+2.10],target:[terraceDamar.x+.007,1.175,terraceDamar.z+.045],fov:34},
+    cam_wide:{p:[terraceX+.06,1.35,terraceZ+3.22],target:[terraceX,.77,terraceZ-.42],fov:50},
+    cam_minimarket_wide:{p:[.06,3.46,11.6],target:[0,1.75,-.25],fov:85.5},
   };
   let activeScene;
   let minimarket;
@@ -1119,8 +1127,8 @@ export async function createStage() {
     if(shopping&&!minimarket){
       minimarket=createMinimarket(reflections.trotoar);
       scene.add(minimarket.root);
-      softContact(minimarket.root,contact,0,.466,1.44,1.06,.55);
-      for(const cfg of Object.values(cast)){
+      softContact(minimarket.root,contact,terraceX,terraceZ,.99,.99,.55);
+      for(const cfg of Object.values(minimarketSeating)){
         softContact(minimarket.root,contact,cfg.x,cfg.z,.46,.46,.56);
         for(const side of [-1,1]){
           const x=side*.117,z=.353;
@@ -1140,6 +1148,7 @@ export async function createStage() {
     hemi.intensity=walking?.92:.87;
     warm.color.setHex(walking?0xffd5a8:0xffd2a1);
     warm.position.set(walking?-3.0:-2.1,walking?3.65:3.15,3.2);
+    warm.target.position.set(0,0,0);
     warm.intensity=walking?1.82:2.0;
     fill.color.setHex(walking?0xb4cde9:0xffe3ce);
     fill.intensity=walking?.58:.48;
@@ -1153,7 +1162,8 @@ export async function createStage() {
       hemi.groundColor.setHex(0x84868b);
       hemi.intensity=.90;
       warm.color.setHex(0xedf4ff);
-      warm.position.set(-2.1,3.45,2.65);
+      warm.position.set(terraceX-2.1,3.45,2.65);
+      warm.target.position.x=terraceX;
       warm.intensity=1.72;
       fill.color.setHex(0xffc78d);
       fill.intensity=.55;
@@ -1165,8 +1175,9 @@ export async function createStage() {
       if(Boolean(material.envMap)!==Boolean(reflection)) material.needsUpdate=true;
       material.envMap=reflection;
     }
+    const positions=walking?walkingPositions:shopping?minimarketSeating:cast;
     for(const [id,model] of Object.entries(modelRoots)){
-      const {x,z,yaw}=walking?walkingPositions[id]:cast[id];
+      const {x,z,yaw}=positions[id];
       model.position.set(x,0,z);
       model.rotation.y=yaw;
     }
