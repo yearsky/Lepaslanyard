@@ -76,7 +76,7 @@ export async function convertRecordingToMp4(media,blob,{progress,signal}){
     const output=mp4Output(media);
     const conversion=await media.Conversion.init({
       input,output,tracks:'primary',
-      video:{...videoEncoding,keyFrameInterval:2},
+      video:{...videoEncoding,keyFrameInterval:2,frameRate:FPS},
       audio:{...audioEncoding,sampleRate:48000},
       showWarnings:false,
     });

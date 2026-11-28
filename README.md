@@ -41,8 +41,8 @@ Klik **Rekam & Unduh MP4 9:16**. Video **MP4 H.264 + AAC** berukuran **1080 × 1
 
 | Mode | Cara kerja |
 | --- | --- |
-| Otomatis | Memakai perekaman MP4 langsung bila browser mendukungnya dan pengukuran awal menunjukkan preview cukup cepat. Jika WebCodecs H.264 tersedia, mode ini dapat beralih ke render 30 fps tetap. |
-| Rekam real-time | Memakai `canvas.captureStream(30)`, `AudioContext.createMediaStreamDestination()`, dan MediaRecorder. Bila browser merekam ke WebM, studio otomatis mengonversinya ke MP4 sebelum mulai mengunduh. Pertahankan tab aktif selama perekaman. Perangkat yang lambat bisa melewatkan frame pada mode ini. |
+| Otomatis | Memakai rekaman real-time bila browser mendukungnya dan pengukuran awal menunjukkan preview cukup cepat. Jika WebCodecs H.264 tersedia, mode ini dapat beralih ke render 30 fps tetap. |
+| Rekam real-time | Memakai `canvas.captureStream(30)`, `AudioContext.createMediaStreamDestination()`, dan MediaRecorder. Hasil rekaman, termasuk MP4 langsung dari browser, selalu dikonversi menjadi MP4 standar 30 fps tetap sebelum diunduh. MP4 langsung dari MediaRecorder berbentuk fragmented dengan timing yang berubah-ubah, dan editor TikTok bisa memutar audionya lompat-lompat. Pertahankan tab aktif selama perekaman. Perangkat yang lambat bisa melewatkan frame pada mode ini. |
 | Render 30 fps tetap | Menghasilkan satu frame untuk setiap posisi timeline 1/30 detik dengan WebCodecs H.264 dan muxer MP4 lokal. Campuran audio diproses offline dan dikodekan ke AAC. Gerak mulut dianalisis dari PCM VO yang terpisah. Proses dapat berlangsung lebih lama dari durasi episode. |
 
 Unduhan biasanya mulai otomatis. Jika browser menahannya, klik **Unduh ulang MP4**. **Batalkan rekaman** menghentikan ekspor aktif. Studio menyertakan encoder AAC WebAssembly lokal untuk browser yang memerlukan fallback.

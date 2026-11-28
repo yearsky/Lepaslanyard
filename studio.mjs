@@ -328,7 +328,10 @@ async function finishLiveRecording(job){
     let blob=new Blob(job.chunks,{type});
     job.chunks.length=0;
     if(!blob.size) throw new Error('Browser menghasilkan file kosong. Coba Chrome atau Edge desktop.');
-    if(!job.mp4Type||!blob.type.startsWith('video/mp4')){
+    // Always rewrite MediaRecorder output. Direct MP4 recordings are fragmented
+    // with variable timing, which some apps (TikTok's editor) play with
+    // jumping, out-of-sync audio. Converting yields a standard 30 fps MP4.
+    {
       job.converting=true;job.finishing=false;
       refreshControls();
       $('progress').value=0;
