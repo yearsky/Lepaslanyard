@@ -1,4 +1,4 @@
-import { cast, clamp } from './episode.mjs';
+import { cast, clamp, PHONE_CHAT_DURATION } from './episode.mjs';
 
 export const WIDTH=1080, HEIGHT=1920, FPS=30;
 const safe={left:.085,right:.815};
@@ -57,10 +57,210 @@ function drawFlashback(ctx, source, w, h) {
   ctx.restore();
 }
 
+const chatCache=new WeakMap();
+const chatWidth=770;
+const chatPadding=24;
+const chatHeader=103;
+const chatGap=13;
+
+function fillRound(ctx,x,y,w,h,r,color){
+  ctx.beginPath();
+  ctx.roundRect(x,y,w,h,r);
+  ctx.fillStyle=color;
+  ctx.fill();
+}
+
+function chatLines(ctx,text,maxWidth){
+  const lines=[];
+  let line='';
+  for(const word of text.trim().split(/\s+/)){
+    const combined=line?line+' '+word:word;
+    if(ctx.measureText(combined).width<=maxWidth){
+      line=combined;
+      continue;
+    }
+    if(line) lines.push(line);
+    line='';
+    for(const char of word){
+      if(line&&ctx.measureText(line+char).width>maxWidth){
+        lines.push(line);
+        line=char;
+      }else{
+        line+=char;
+      }
+    }
+  }
+  if(line) lines.push(line);
+  return lines;
+}
+
+function chatLayout(ctx,chat){
+  if(chatCache.has(chat)) return chatCache.get(chat);
+  const textLimit=chatWidth-2*chatPadding-63;
+  let y=chatHeader+19;
+  const messages=chat.messages.map(message=>{
+    ctx.font='530 32px system-ui, sans-serif';
+    const text=chatLines(ctx,message.text,textLimit);
+    const textWidth=Math.max(0,...text.map(line=>ctx.measureText(line).width));
+    ctx.font='650 27px system-ui, sans-serif';
+    const attachment=message.attachment?chatLines(ctx,message.attachment,textLimit-85):[];
+    const fileWidth=attachment.length?Math.max(...attachment.map(line=>ctx.measureText(line).width))+87:0;
+    const fileHeight=attachment.length?Math.max(66,24+attachment.length*33):0;
+    const w=Math.max(157,textWidth+36,fileWidth+57);
+    const h=16+text.length*41+(fileHeight?fileHeight+7:0)+(message.time?29:11);
+    const box={y,w,h,text,attachment,fileHeight};
+    y+=h+chatGap;
+    return box;
+  });
+  const layout={messages,height:y-chatGap+24};
+  chatCache.set(chat,layout);
+  return layout;
+}
+
+function smoothChat(x){
+  const t=clamp(x);
+  return t*t*(3-2*t);
+}
+
+function drawChatHeader(ctx){
+  ctx.fillStyle='#1d2d32';
+  ctx.fillRect(0,0,chatWidth,chatHeader);
+  ctx.fillStyle='#334449';
+  ctx.fillRect(0,chatHeader-1,chatWidth,1);
+  ctx.fillStyle='#c7d9d8';
+  ctx.strokeStyle='#c7d9d8';
+  ctx.lineWidth=4;
+  ctx.lineCap='round';
+  ctx.lineJoin='round';
+  ctx.beginPath();
+  ctx.moveTo(53,40);
+  ctx.lineTo(38,52);
+  ctx.lineTo(53,64);
+  ctx.moveTo(38,52);
+  ctx.lineTo(61,52);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(109,51,32,0,Math.PI*2);
+  ctx.fillStyle='#b6444e';
+  ctx.fill();
+  ctx.textAlign='center';
+  ctx.font='800 25px system-ui, sans-serif';
+  ctx.fillStyle='#ffebeb';
+  ctx.fillText('BP',109,60);
+  ctx.textAlign='left';
+  ctx.font='750 35px system-ui, sans-serif';
+  ctx.fillStyle='#f3faf8';
+  ctx.fillText('Bos Project',158,49);
+  ctx.beginPath();
+  ctx.arc(163,73,4,0,Math.PI*2);
+  ctx.fillStyle='#83e0b8';
+  ctx.fill();
+  ctx.font='570 23px system-ui, sans-serif';
+  ctx.fillText('online',176,81);
+
+  ctx.fillStyle='#a6bbc0';
+  for(let y=42;y<=62;y+=10){
+    ctx.beginPath();
+    ctx.arc(chatWidth-35,y,2.65,0,Math.PI*2);
+    ctx.fill();
+  }
+}
+
+function drawChatMessage(ctx,message,box,elapsed){
+  const entered=smoothChat((elapsed-message.at)/.19);
+  if(!entered) return;
+  ctx.save();
+  ctx.globalAlpha*=entered;
+  ctx.translate(chatPadding-13*(1-entered),box.y+10*(1-entered));
+  fillRound(ctx,0,0,box.w,box.h,18,'#293a40');
+  ctx.fillStyle='#293a40';
+  ctx.beginPath();
+  ctx.moveTo(0,5);
+  ctx.lineTo(-9,4);
+  ctx.lineTo(1,17);
+  ctx.fill();
+  ctx.fillStyle='#f1f7f5';
+  ctx.font='530 32px system-ui, sans-serif';
+  for(const [index,line] of box.text.entries()) ctx.fillText(line,18,39+index*41);
+  if(box.attachment.length){
+    const top=16+box.text.length*41+7;
+    fillRound(ctx,14,top,box.w-28,box.fileHeight,12,'#1b2b30');
+    const icon=top+box.fileHeight/2-19;
+    fillRound(ctx,29,icon,38,38,9,'#325950');
+    ctx.beginPath();
+    ctx.moveTo(41,icon+9);
+    ctx.lineTo(52,icon+9);
+    ctx.lineTo(57,icon+14);
+    ctx.lineTo(57,icon+29);
+    ctx.lineTo(41,icon+29);
+    ctx.closePath();
+    ctx.fillStyle='#9be4bf';
+    ctx.fill();
+    ctx.fillStyle='#325950';
+    ctx.fillRect(45,icon+19,8,1.7);
+    ctx.fillRect(45,icon+23,8,1.7);
+    ctx.font='650 27px system-ui, sans-serif';
+    ctx.fillStyle='#deeee9';
+    const baseline=top+box.fileHeight/2+9-(box.attachment.length-1)*16.5;
+    for(const [index,line] of box.attachment.entries()) ctx.fillText(line,81,baseline+index*33);
+  }
+  if(message.time){
+    ctx.fillStyle='#b4c6c9';
+    ctx.font='500 20px system-ui, sans-serif';
+    ctx.textAlign='right';
+    ctx.fillText(message.time,box.w-15,box.h-9);
+  }
+  ctx.restore();
+}
+
+function drawPhoneChat(ctx,chat,elapsed,w,h){
+  const duration=chat.duration??PHONE_CHAT_DURATION;
+  const local=elapsed-chat.showAt;
+  if(local<0||local>=duration) return;
+  const entering=clamp(local/Math.min(.27,duration*.28));
+  const swipe=smoothChat((local-duration+Math.min(.32,duration*.30))/Math.min(.32,duration*.30));
+  const opacity=smoothChat(entering)*(1-swipe);
+  if(!opacity) return;
+
+  ctx.save();
+  ctx.textAlign='left';
+  ctx.textBaseline='alphabetic';
+  const layout=chatLayout(ctx,chat);
+  const size=w/WIDTH*Math.min(1,650/layout.height);
+  const pop=.91+.09*entering+.115*Math.sin(Math.PI*entering)*(1-entering*.5);
+  const factor=size*pop;
+  const left=(safe.left+safe.right)*w/2;
+  ctx.globalAlpha*=opacity;
+  ctx.translate(left+w*.38*swipe,h*(.103+.041*(1-smoothChat(entering))-.032*swipe));
+  ctx.rotate(swipe*.07);
+  ctx.scale(factor,factor);
+  ctx.translate(-chatWidth/2,0);
+  ctx.shadowColor='#000a';
+  ctx.shadowBlur=25*size;
+  ctx.shadowOffsetY=13*size;
+  fillRound(ctx,-1,-1,chatWidth+2,layout.height+2,30,'#4b6468');
+  ctx.shadowColor='transparent';
+  ctx.beginPath();
+  ctx.roundRect(0,0,chatWidth,layout.height,29);
+  ctx.clip();
+  const gradient=ctx.createLinearGradient(0,0,0,layout.height);
+  gradient.addColorStop(0,'#18252b');
+  gradient.addColorStop(1,'#111d23');
+  ctx.fillStyle=gradient;
+  ctx.fillRect(0,0,chatWidth,layout.height);
+  drawChatHeader(ctx);
+  for(const [index,message] of chat.messages.entries()){
+    drawChatMessage(ctx,message,layout.messages[index],local);
+  }
+  ctx.restore();
+}
+
 export function compose(ctx, stageCanvas, shot, time, subtitles, camera) {
   const {width:w,height:h}=ctx.canvas;
   if(camera==='cam_flashback_office') drawFlashback(ctx,stageCanvas,w,h);
   else ctx.drawImage(stageCanvas,0,0,w,h);
+  if(shot?.phoneChat) drawPhoneChat(ctx,shot.phoneChat,time-shot.start,w,h);
   if(!subtitles||!shot?.text.trim()) return;
   const elapsed=time-shot.start;
   const caption=captionAt(shot,elapsed);

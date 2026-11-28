@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/three/GLTFLoader.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 import { animateActor, prepareActor, WALK_PACE } from './actor-motion.mjs';
-import { cast, clamp, getCameraEffectStart, getCameraTransitionDuration, textFace } from './episode.mjs';
-import { applyCharacterLook, createLobbyReflection, createSceneReflections, createSurfaceGrain } from './cinema-look.mjs';
+import { cast, clamp, getCameraEffectStart, getCameraTransitionDuration, PANTAI_REVEAL_HOLD, textFace } from './episode.mjs';
+import { applyCharacterLook, createBeachReflection, createLobbyReflection, createSceneReflections, createSurfaceGrain } from './cinema-look.mjs';
 import { createMinimarket, minimarketSeating, minimarketTable } from './minimarket.mjs';
 import { createOfficeLobby, lobbyCast } from './office-lobby.mjs';
 import { createOfficeFlashback, flashbackCamera } from './office-flashback.mjs';
+import { createBeachEnvironment } from './beach-environment.mjs';
+import { beachCast, createBeachCafe } from './beach-cafe.mjs';
 
 function random(seed) {
   return () => {
@@ -985,9 +987,10 @@ function createSidewalk(reflection) {
 }
 
 const smooth=t=>{const u=clamp(t);return u*u*(3-2*u);};
+const smoother=t=>t**3*(t*(6*t-15)+10);
 
 function blendCamera(from,to,progress){
-  const ease=progress**3*(progress*(6*progress-15)+10);
+  const ease=smoother(progress);
   const blend=(a,b)=>a+(b-a)*ease;
   return {
     name:to.name,
@@ -997,6 +1000,27 @@ function blendCamera(from,to,progress){
     fov:blend(from.fov,to.fov),
     zoom:blend(from.zoom,to.zoom),
   };
+}
+
+function revealBeach(from,to,elapsed,duration){
+  const retreatEnd=PANTAI_REVEAL_HOLD;
+  const retreat={...from,position:from.position.map((n,i)=>n+[.16,.055,.32][i]),fov:from.fov+3.2};
+  if(elapsed<=retreatEnd) return blendCamera(from,retreat,clamp(elapsed/retreatEnd));
+  if(elapsed>=duration) return to;
+
+  const progress=(elapsed-retreatEnd)/(duration-retreatEnd);
+  const frame=blendCamera(retreat,to,progress);
+  const orbit=smoother(progress);
+  // Orbit between the table and the light poles on the open side of the deck.
+  const centerX=.39, centerZ=-.15;
+  const x1=retreat.position[0]-centerX, z1=retreat.position[2]-centerZ;
+  const x2=to.position[0]-centerX, z2=to.position[2]-centerZ;
+  const start=Math.atan2(x1,z1), end=Math.atan2(x2,z2);
+  const angle=THREE.MathUtils.lerp(start,end,orbit);
+  const radius=THREE.MathUtils.lerp(Math.hypot(x1,z1),Math.hypot(x2,z2),orbit)-.08*Math.sin(Math.PI*orbit);
+  frame.position[0]=centerX+Math.sin(angle)*radius;
+  frame.position[2]=centerZ+Math.cos(angle)*radius;
+  return frame;
 }
 
 export async function createStage() {
@@ -1127,6 +1151,15 @@ export async function createStage() {
     cam_wide:{p:[.69,1.64,4.18],target:[-.16,1.31,-.18],fov:60},
     cam_flashback_office:flashbackCamera,
   };
+  const beachAngles={
+    cam_arif:{p:[1.14,1.39,-1.88],target:[.64,1.19,.17],fov:37},
+    cam_bima:{p:[-1.05,1.34,-1.91],target:[-.63,1.195,.17],fov:36},
+    cam_damar:{p:[.072,1.37,-1.99],target:[0,1.19,.30],fov:34.5},
+    cam_wide:{p:[2.35,1.60,-3.72],target:[.034,.80,.14],fov:47.5},
+    cam_pantai_back:{p:[1.39,1.47,1.43],target:[.57,.95,-.60],fov:49.5},
+  };
+  const cameraPresets={warkop:angles,trotoar:sidewalkAngles,minimarket:minimarketAngles,lobby_kantor:lobbyAngles,pantai:beachAngles};
+  const actorPlacements={warkop:cast,trotoar:walkingPositions,minimarket:minimarketSeating,lobby_kantor:lobbyCast,pantai:beachCast};
   let activeScene;
   let minimarket;
   let lobby;
@@ -1134,12 +1167,16 @@ export async function createStage() {
   let lobbyFootContacts;
   let flashback;
   let flashbackScene;
+  let beach;
+  let cafe;
+  let beachReflection;
   function setEnvironment(name){
     if(name===activeScene) return;
     activeScene=name;
     const walking=name==='trotoar';
     const shopping=name==='minimarket';
     const office=name==='lobby_kantor';
+    const coastal=name==='pantai';
     if(shopping&&!minimarket){
       minimarket=createMinimarket(reflections.trotoar);
       scene.add(minimarket.root);
@@ -1160,10 +1197,26 @@ export async function createStage() {
       lobby.attachLaptopBag(modelRoots.arif);
       lobbyFootContacts=Object.values(actors).map(actor=>footContacts(lobby.root,actor,contact));
     }
+    if(coastal&&!beach){
+      beachReflection=createBeachReflection(renderer);
+      beach=createBeachEnvironment();
+      cafe=createBeachCafe(beachReflection);
+      scene.add(beach.root,cafe.root);
+      softContact(cafe.root,contact,0,-.27,1.55,.78,.54);
+      for(const {x,z,yaw} of Object.values(beachCast)){
+        softContact(cafe.root,contact,x,z,.46,.46,.58);
+        for(const foot of [-.117,.117]){
+          softContact(cafe.root,contact,x+foot*Math.cos(yaw)+.353*Math.sin(yaw),
+            z+.353*Math.cos(yaw)-foot*Math.sin(yaw),.245,.282,.59);
+        }
+      }
+    }
     if(minimarket) minimarket.root.visible=shopping;
     if(lobby) lobby.root.visible=office;
-    warkop.visible=!walking&&!shopping&&!office;
+    if(beach) beach.root.visible=cafe.root.visible=coastal;
+    warkop.visible=!walking&&!shopping&&!office&&!coastal;
     sidewalk.root.visible=walking;
+    camera.far=coastal?460:65;
     scene.background.setHex(walking?0x15283c:0x0d1722);
     scene.fog.color.setHex(walking?0x26384c:0x19202b);
     scene.fog.density=walking?.049:.066;
@@ -1209,12 +1262,27 @@ export async function createStage() {
       rimLight.color.setHex(0xffe4c9);
       rimLight.intensity=.72;
     }
-    const reflection=office?lobbyReflection:walking||shopping?reflections.trotoar:reflections.warkop;
+    if(coastal){
+      scene.background.setHex(0xce8d7e);
+      scene.fog.color.setHex(0xd19487);
+      scene.fog.density=.007;
+      hemi.color.setHex(0xffe2cd);
+      hemi.groundColor.setHex(0xa57d76);
+      hemi.intensity=1.16;
+      warm.color.setHex(0xffcc9b);
+      warm.position.set(-2.4,2.22,-3.45);
+      warm.intensity=1.96;
+      fill.color.setHex(0xf4c9d6);
+      fill.intensity=.53;
+      rimLight.color.setHex(0xbec9ff);
+      rimLight.intensity=.79;
+    }
+    const reflection=coastal?beachReflection:office?lobbyReflection:walking||shopping?reflections.trotoar:reflections.warkop;
     for(const material of reflectiveCharacterMaterials){
       if(Boolean(material.envMap)!==Boolean(reflection)) material.needsUpdate=true;
       material.envMap=reflection;
     }
-    const positions=office?lobbyCast:walking?walkingPositions:shopping?minimarketSeating:cast;
+    const positions=Object.hasOwn(actorPlacements,name)?actorPlacements[name]:cast;
     for(const [id,model] of Object.entries(modelRoots)){
       const {x,z,yaw}=positions[id];
       model.position.set(x,0,z);
@@ -1225,7 +1293,7 @@ export async function createStage() {
   function cameraFrame(shot,shotTime,time,sceneTime,sceneName,selectedCamera,pushIn){
     const walking=sceneName==='trotoar';
     const requested=selectedCamera||shot?.camera||'cam_wide';
-    const presets=sceneName==='lobby_kantor'?lobbyAngles:walking?sidewalkAngles:sceneName==='minimarket'?minimarketAngles:angles;
+    const presets=Object.hasOwn(cameraPresets,sceneName)?cameraPresets[sceneName]:angles;
     const cameraName=Object.hasOwn(presets,requested)?requested:'cam_wide';
     const angle=presets[cameraName];
     const elapsed=shot?shotTime-shot.start:0;
@@ -1273,10 +1341,15 @@ export async function createStage() {
     setEnvironment(sceneName);
     let frame=cameraFrame(shot,time,time,sceneTime,sceneName,selectedCamera,pushIn);
     const establishing=sceneName==='minimarket'&&shot?.cameraEffect==='establishing_zoom';
-    if(!selectedCamera&&(establishing||(shot?.cameraEffect==='pull_back'&&previousShot))){
+    const coastalReveal=sceneName==='pantai'&&shot?.cameraEffect==='pantai_reveal';
+    if(!selectedCamera&&(coastalReveal||establishing||(shot?.cameraEffect==='pull_back'&&previousShot))){
       const start=shot.start+getCameraEffectStart(shot);
-      const progress=clamp((time-start)/getCameraTransitionDuration(shot));
-      if(progress<1){
+      const duration=getCameraTransitionDuration(shot);
+      const progress=clamp((time-start)/duration);
+      if(coastalReveal&&progress<1){
+        const from=cameraFrame(shot,start,start,sceneTime+start-time,sceneName,'cam_pantai_back',pushIn);
+        frame=revealBeach(from,frame,time-start,duration);
+      }else if(progress<1){
         const from=establishing
           ?cameraFrame(shot,start,start,sceneTime+start-time,sceneName,'cam_minimarket_wide',pushIn)
           :cameraFrame(previousShot,previousShot.end,time,sceneTime,sceneName,'',pushIn);
@@ -1299,6 +1372,7 @@ export async function createStage() {
       for(const update of updateFootContacts) update();
       sidewalk.update(sceneTime);
     }else if(sceneName==='minimarket') minimarket.update(sceneTime);
+    else if(sceneName==='pantai') beach.update(sceneTime);
     else if(sceneName==='lobby_kantor'){
       for(const update of lobbyFootContacts) update();
       lobby.update(sceneTime);

@@ -5,9 +5,9 @@ export const cast = {
   damar: { name:'Damar', color:'#ff976e', file:'03-damar.glb', x:0, z:-.18, yaw:.015, resting:'Skeptis' },
   bima: { name:'Bima', color:'#a8d8ff', file:'02-bima.glb', x:.66, z:.035, yaw:-.31, resting:'Netral' },
 };
-export const sceneNames = {warkop:'Warkop', trotoar:'Trotoar', minimarket:'Minimarket', lobby_kantor:'Lobby Kantor'};
+export const sceneNames = {warkop:'Warkop', trotoar:'Trotoar', minimarket:'Minimarket', lobby_kantor:'Lobby Kantor', pantai:'Pantai Senja'};
 
-export const cameraScenes = {cam_minimarket_wide:'minimarket', cam_flashback_office:'lobby_kantor'};
+export const cameraScenes = {cam_minimarket_wide:'minimarket', cam_flashback_office:'lobby_kantor', cam_pantai_back:'pantai'};
 export const cameras = ['cam_arif','cam_bima','cam_damar','cam_wide',...Object.keys(cameraScenes)];
 export const presets = {
   ...expressions,
@@ -17,8 +17,11 @@ export const presets = {
 };
 export const motions = ['still','tired_shake','eager_nod','sarcastic_tilt','deadpan_turn'];
 export const gestures = ['idle','tired_explain','sarcastic_quotes','deadpan_chill','eager_lean','shock_freeze','laugh_chuckle','small_chuckle'];
-export const sfxNames = ['none','vine_boom','record_scratch','ding','pop_accent','question_boing','outro_chime','laugh_chuckle','chakszzz','soft_chuckle'];
-export const cameraEffects = ['none','slow_push','punch_zoom','micro_shake','pull_back','establishing_zoom'];
+export const sfxNames = ['none','vine_boom','record_scratch','ding','pop_accent','question_boing','outro_chime','laugh_chuckle','chakszzz','soft_chuckle','wa_ting'];
+export const cameraEffects = ['none','slow_push','punch_zoom','micro_shake','pull_back','establishing_zoom','pantai_reveal'];
+const transitionDefaults = {pull_back:1.28, establishing_zoom:3.4, pantai_reveal:4};
+export const PANTAI_REVEAL_HOLD = 1.8;
+export const PHONE_CHAT_DURATION = 3.8;
 
 export function getCameraEffectStart(shot) {
   if (shot.effectAt !== undefined) return shot.effectAt;
@@ -26,7 +29,7 @@ export function getCameraEffectStart(shot) {
 }
 
 export function getCameraTransitionDuration(shot) {
-  const fallback = shot.cameraEffect === 'establishing_zoom' ? 3.4 : 1.28;
+  const fallback = transitionDefaults[shot.cameraEffect] ?? transitionDefaults.pull_back;
   return shot.transitionDuration ?? Math.min(fallback,shot.end-shot.start-getCameraEffectStart(shot));
 }
 
@@ -40,7 +43,7 @@ export function validateEpisode(input) {
     invalid('Episode harus punya title.');
   }
   if (input.scene!==undefined && (typeof input.scene!=='string' || !Object.hasOwn(sceneNames,input.scene))) {
-    invalid('Scene harus warkop, trotoar, minimarket, atau lobby_kantor.');
+    invalid('Scene harus warkop, trotoar, minimarket, lobby_kantor, atau pantai.');
   }
   if (!Number.isFinite(input.duration) || input.duration <= 0 || input.duration > 600) {
     invalid('Duration harus lebih dari 0 dan maksimal 600 detik.');
@@ -70,6 +73,8 @@ export function validateEpisode(input) {
     check(!cameraScene||input.scene===cameraScene,s.camera+' perlu scene '+cameraScene+'.');
     check(s.cameraEffect!=='establishing_zoom'||input.scene==='minimarket',
       'establishing_zoom perlu scene minimarket.');
+    check(s.cameraEffect!=='pantai_reveal'||(input.scene==='pantai'&&!cameraScene),
+      'pantai_reveal perlu scene pantai dan kamera tujuan biasa.');
     check(s.sfx === undefined || sfxNames.includes(s.sfx), 'sfx tidak dikenal.');
     check(s.bgmMute === undefined || typeof s.bgmMute==='boolean', 'bgmMute harus true atau false.');
     for (const field of ['effectAt','sfxAt']) {
@@ -79,14 +84,39 @@ export function validateEpisode(input) {
       }
     }
     if (s.transitionDuration!==undefined) {
-      check((s.cameraEffect==='pull_back'||s.cameraEffect==='establishing_zoom') && Number.isFinite(s.transitionDuration) &&
+      check(Object.hasOwn(transitionDefaults,s.cameraEffect) && Number.isFinite(s.transitionDuration) &&
         s.transitionDuration>0 && s.transitionDuration<=s.end-s.start-getCameraEffectStart(s),
-        'transitionDuration perlu pull_back atau establishing_zoom dan harus positif serta muat setelah effectAt.');
+        'transitionDuration perlu pull_back, establishing_zoom, atau pantai_reveal dan harus positif serta muat setelah effectAt.');
+    }
+    if (s.cameraEffect==='pantai_reveal') {
+      check(getCameraTransitionDuration(s)>PANTAI_REVEAL_HOLD,
+        'pantai_reveal harus lebih panjang dari fase pembuka 1,8 detik.');
     }
     if (s.sfxCues!==undefined) {
       check(Array.isArray(s.sfxCues) && s.sfxCues.every(cue=>cue && cue.name!=='none' &&
         sfxNames.includes(cue.name) && Number.isFinite(cue.at) && cue.at>=0 && cue.at<s.end-s.start),
         'sfxCues perlu nama SFX dan waktu at di dalam shot.');
+    }
+    if (s.phoneChat!==undefined) {
+      const chat=s.phoneChat;
+      check(chat && typeof chat==='object' && !Array.isArray(chat), 'phoneChat harus berupa objek.');
+      const duration=chat.duration===undefined?PHONE_CHAT_DURATION:chat.duration;
+      check(Number.isFinite(chat.showAt) && chat.showAt>=0 && Number.isFinite(duration) && duration>0 &&
+        chat.showAt+duration<=s.end-s.start, 'phoneChat harus mulai dan selesai dalam shot.');
+      check(Array.isArray(chat.messages) && chat.messages.length>=1 && chat.messages.length<=2,
+        'phoneChat harus berisi satu atau dua pesan.');
+      let prior=-1;
+      for(const entry of chat.messages) {
+        check(entry && Number.isFinite(entry.at) && entry.at>prior && entry.at>=0 && entry.at<duration &&
+          typeof entry.text==='string' && entry.text.trim().length>0 && entry.text.length<=96 && !/[\r\n]/.test(entry.text),
+          'Pesan phoneChat perlu waktu relatif yang urut dan teks maksimal 96 karakter.');
+        check(entry.time===undefined || (typeof entry.time==='string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(entry.time)),
+          'Waktu pesan phoneChat harus memakai format 24 jam HH:MM.');
+        check(entry.attachment===undefined || (typeof entry.attachment==='string' && entry.attachment.trim().length>0 &&
+          entry.attachment.length<=64 && !/[\r\n]/.test(entry.attachment)),
+          'Nama lampiran phoneChat harus berisi teks maksimal 64 karakter.');
+        prior=entry.at;
+      }
     }
     if (s.reactionGestures !== undefined) {
       check(s.reactionGestures && typeof s.reactionGestures === 'object' && !Array.isArray(s.reactionGestures)
