@@ -1,6 +1,6 @@
 # Studio Produksi Video Vertikal 9:16 · @lepaslanyard
 
-Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, dan Damar. Paket ini mencakup tiga GLB ber-armature dengan pose dasar duduk, rig jari, dan 19 kontrol wajah asli. Pilot **Kita tuh keluarga** terbuka otomatis dengan sebelas shot dalam 46,82 detik. **Episode 02 — Trotoar** membuka **Revisi dikit** dengan sembilan shot dalam 40 detik.
+Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, dan Damar. Paket ini mencakup tiga GLB ber-armature dengan pose dasar duduk, rig jari, dan 19 kontrol wajah asli. Pilot **Kita tuh keluarga** terbuka otomatis dengan sebelas shot dalam 46,82 detik. **Episode 02 — Trotoar** membuka **Revisi dikit** dengan sembilan shot dalam 53,6 detik.
 
 ## Jalankan studio
 
@@ -17,7 +17,7 @@ Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, 
 
 Episode 01 memuat delapan klip dialog Indonesia dari ElevenLabs TTS. Arif dibawakan oleh **Bangnik - Indonesia**, Bima oleh **Aldo**, dan Damar oleh **Baron**. Asetnya tersimpan di `vo/episode-01/`.
 
-Episode 02 siap menerima tujuh MP3 dengan suara ElevenLabs yang sama. Taruh file di `vo/episode-02/` sesuai nama pada panduan, atau unggah audio per dialog dari sidebar. Selama menunggu file, dialog memakai animasi mulut dan subtitle berbasis teks, dengan SFX dan backsound tetap diputar. [Nama file dan durasi shot](vo/episode-02/README.md)
+Episode 02 memuat tujuh klip dialog ElevenLabs (model `eleven_v4`) dengan suara yang sama di `vo/episode-02/`. Durasi shot mengikuti panjang klip, dan `wordTimings`/`wordEnds` diambil dari transkripsi Whisper small dengan interpolasi untuk kata yang ejaannya berbeda, misalnya angka. Upload audio per dialog dari sidebar tetap bisa menggantikan klip mana pun. [Nama file dan durasi shot](vo/episode-02/README.md)
 
 Kontrol **VO demo 3 karakter** aktif secara default saat klip lokal tersedia. Di Episode 01, waktu perkiraan dari transkripsi Whisper mengatur sorotan kata pada subtitle dan bentuk mulut, termasuk vokal panjang dan penutupan bibir pada M/B/P. Analisis level VO pada posisi timeline mengatur bukaan rahang dan menutup bibir saat jeda. Upload audio per dialog menggantikan klip demo atau master untuk shot itu. Upload master menggantikan seluruh kumpulan klip demo. VO yang diunggah memakai lip-sync berbasis analisis audio. Nonaktifkan checkbox untuk kembali ke animasi berbasis teks pada shot yang belum punya upload.
 

@@ -1,22 +1,26 @@
 # VO ElevenLabs Episode 02 — Trotoar
 
-Letakkan satu MP3 per dialog di folder ini. Studio memakai nama file di bawah
-untuk memutar audio dari awal shot.
+Satu MP3 per dialog, dibuat dengan ElevenLabs `eleven_v4`. Studio memakai nama
+file di bawah untuk memutar audio dari awal shot.
 
-| Nama file | Suara ElevenLabs | Durasi slot |
-| --- | --- | --- |
-| `01-arif.mp3` | Bangnik - Indonesia | 4,5 detik |
-| `02-bima.mp3` | Aldo | 3,0 detik |
-| `03-arif.mp3` | Bangnik - Indonesia | 4,7 detik |
-| `05-damar.mp3` | Baron | 5,7 detik |
-| `06-bima.mp3` | Aldo | 5,6 detik |
-| `08-damar.mp3` | Baron | 7,2 detik |
-| `09-arif.mp3` | Bangnik - Indonesia | 6,8 detik |
+| Nama file | Suara ElevenLabs | Klip | Durasi shot |
+| --- | --- | --- | --- |
+| `01-arif.mp3` | Bangnik - Indonesia | 8,59 detik | 8,9 detik |
+| `02-bima.mp3` | Aldo | 2,51 detik | 3,0 detik |
+| `03-arif.mp3` | Bangnik - Indonesia | 6,61 detik | 6,9 detik |
+| `05-damar.mp3` | Baron | 10,19 detik | 10,5 detik |
+| `06-bima.mp3` | Aldo | 7,55 detik | 7,8 detik |
+| `08-damar.mp3` | Baron | 6,69 detik | 7,2 detik |
+| `09-arif.mp3` | Bangnik - Indonesia | 5,64 detik | 6,8 detik |
 
-Muat ulang studio setelah menaruh file. Lip-sync dapat mengikuti level VO
-saat audio diputar dan diekspor. Untuk sorotan subtitle dan bentuk mulut
-yang lebih presisi, isi `wordTimings` dan `wordEnds` di `episode-02.json`
-dengan waktu mulai dan akhir setiap kata pada rekaman baru, dalam detik relatif
-terhadap awal shot.
+Shot yang lebih pendek dari klipnya diperpanjang menjadi durasi klip ditambah
+sekitar 0,25 detik, dan shot sesudahnya digeser. `effectAt` pada shot 03, 05,
+dan 08 dipindahkan ke kata yang sama dengan take sebelumnya.
+
+`wordTimings` dan `wordEnds` di `episode-02.json` diambil dari transkripsi
+Whisper small per kata. Kata yang ejaannya tidak cocok dengan transkripsi,
+seperti angka, diinterpolasi. Jika kamu merekam ulang satu dialog, perbarui
+kedua daftar itu untuk shot tersebut, atau hapus keduanya supaya studio kembali
+memperkirakan waktu dari teks.
 
 Di site, file yang sama bisa diunggah lewat kontrol audio per dialog.
