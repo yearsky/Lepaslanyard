@@ -2,6 +2,7 @@
   "title": "Pulang tenggo kayak maling",
   "scene": "lobby_kantor",
   "duration": 41.5,
+  "fadeOut": 0.6,
   "shots": [
     {"id":"01","start":0,"end":4.6,"speaker":"arif","camera":"cam_arif","cameraEffect":"slow_push","expression":"Lelah","headMotion":"tired_shake","bodyGesture":"tired_explain","sfx":"none","text":"Lu sadar nggak sih, di kantor kita itu pulang jam lima tepat rasanya kayak maling?","voiceFile":"vo/episode-04/01-arif.mp3"},
     {"id":"02","start":4.6,"end":8,"speaker":"bima","camera":"cam_bima","cameraEffect":"slow_push","expression":"Antusias","headMotion":"eager_nod","bodyGesture":"eager_lean","sfx":"ding","text":"Kok gitu, Bang? Kan jam kerja kita emang sampe jam lima?","voiceFile":"vo/episode-04/02-bima.mp3"},
