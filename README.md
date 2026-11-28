@@ -1,6 +1,6 @@
 # Studio Produksi Video Vertikal 9:16 · @lepaslanyard
 
-Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, dan Damar. Paket ini mencakup tiga GLB ber-armature dengan pose dasar duduk, rig jari, dan 19 kontrol wajah asli. Pilot **Kita tuh keluarga** terbuka otomatis dengan sebelas shot dalam 46,82 detik. **Episode 02 — Trotoar** membuka **Revisi dikit** dalam 40 detik. **Episode 03 — Minimarket** membuka **Izin sakit hari Senin** dalam 42,5 detik.
+Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, dan Damar. Paket ini mencakup tiga GLB ber-armature dengan pose dasar duduk, rig jari, dan 19 kontrol wajah asli. Pilot **Kita tuh keluarga** terbuka otomatis dengan sebelas shot dalam 46,82 detik. **Episode 02 — Trotoar** membuka **Revisi dikit** dalam 40 detik. **Episode 03 — Minimarket** membuka **Izin sakit hari Senin** dalam 42,5 detik. **Episode 04 — Lobby Kantor** membuka **Pulang tenggo kayak maling** dalam 41,5 detik.
 
 ## Jalankan studio
 
@@ -17,7 +17,7 @@ Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, 
 
 Episode 01 memuat delapan klip dialog Indonesia dari ElevenLabs TTS. Arif dibawakan oleh **Bangnik - Indonesia**, Bima oleh **Aldo**, dan Damar oleh **Baron**. Asetnya tersimpan di `vo/episode-01/`.
 
-Episode 02 dan 03 masing-masing siap menerima tujuh MP3 dengan suara ElevenLabs yang sama. Taruh file di folder VO episode sesuai panduan, atau unggah audio per dialog dari sidebar. Selama menunggu file, dialog memakai animasi mulut dan subtitle berbasis teks, dengan SFX dan backsound tetap diputar. [Panduan VO Episode 02](vo/episode-02/README.md) · [Panduan VO Episode 03](vo/episode-03/README.md)
+Episode 02 dan 03 masing-masing siap menerima tujuh MP3 dengan suara ElevenLabs yang sama. Episode 04 siap menerima delapan MP3. Taruh file di folder VO episode sesuai panduan, atau unggah audio per dialog dari sidebar. Selama menunggu file, dialog memakai animasi mulut dan subtitle berbasis teks, dengan SFX dan backsound tetap diputar. [Panduan VO Episode 02](vo/episode-02/README.md) · [Panduan VO Episode 03](vo/episode-03/README.md) · [Panduan VO Episode 04](vo/episode-04/README.md)
 
 Kontrol **VO demo 3 karakter** aktif secara default saat klip lokal tersedia. Di Episode 01, waktu perkiraan dari transkripsi Whisper mengatur sorotan kata pada subtitle dan bentuk mulut, termasuk vokal panjang dan penutupan bibir pada M/B/P. Analisis level VO pada posisi timeline mengatur bukaan rahang dan menutup bibir saat jeda. Upload audio per dialog menggantikan klip demo atau master untuk shot itu. Upload master menggantikan seluruh kumpulan klip demo. VO yang diunggah memakai lip-sync berbasis analisis audio. Nonaktifkan checkbox untuk kembali ke animasi berbasis teks pada shot yang belum punya upload.
 
@@ -77,9 +77,9 @@ Contoh episode pendek:
 }
 ```
 
-- `scene` menentukan set dan pose dasar untuk satu episode. `warkop` dan `minimarket` memakai rig duduk yang sama. `trotoar` memakai langkah kaki dan kamera tracking. JSON lama tanpa `scene` membuka Warkop.
+- `scene` menentukan set dan pose dasar untuk satu episode. `warkop` dan `minimarket` memakai rig duduk yang sama. `trotoar` memakai langkah kaki dan kamera tracking. `lobby_kantor` memakai pose berdiri dengan tumpuan kaki yang bergeser halus. JSON lama tanpa `scene` membuka Warkop.
 - `start` dan `end` menggunakan detik dari awal episode. Urutkan shot dan hindari overlap. Jeda di antara shot menampilkan kamera wide. Durasi maksimal 600 detik.
-- `speaker` menerima `arif`, `bima`, atau `damar`. Kamera menerima `cam_arif`, `cam_bima`, `cam_damar`, atau `cam_wide`. `cam_minimarket_wide` tersedia pada Minimarket untuk melihat papan INI TOKO, parkiran, dan teras dalam satu frame.
+- `speaker` menerima `arif`, `bima`, atau `damar`. Kamera menerima `cam_arif`, `cam_bima`, `cam_damar`, atau `cam_wide`. `cam_minimarket_wide` tersedia pada Minimarket untuk melihat papan INI TOKO, parkiran, dan teras dalam satu frame. `cam_flashback_office` tersedia pada Lobby Kantor dan memotong ke ruang kubikel dengan vignette. `effectAt` mengatur awal tolehan figuran dan awal efek kamera pada shot flashback.
 - Preset ekspresi adalah `Netral`, `Antusias`, `Lelah`, `Skeptis`, `Kaget`, `Sarkas`, `KetawaGetir`, dan `KetawaSinis`. Tambahkan `reactions`, misalnya `{"damar":"Skeptis","bima":"Kaget"}`, untuk mengatur ekspresi individu dalam satu shot.
 - Gerakan kepala menerima `still`, `tired_shake`, `eager_nod`, `sarcastic_tilt`, atau `deadpan_turn`. Karakter lain berkedip dan sesekali melirik pembicara.
 - Tambahkan `audioOffset` dalam detik jika file VO per dialog punya bagian awal yang perlu dilewati.
@@ -108,4 +108,4 @@ Karakter menggunakan meter, sumbu Y ke atas, dan menghadap +Z di Three.js. Nama 
 
 ## Isi paket
 
-`index.html` dan `studio.mjs` untuk antarmuka, `stage.mjs` dan `minimarket.mjs` untuk set dan kamera, `actor-motion.mjs` untuk pose dan gestur, `episode.mjs` dan tiga file JSON episode untuk pencatatan shot, `audio.mjs` dan `fixed-export.mjs` untuk audio dan ekspor, serta `compositor.mjs` untuk compositing. `models/` memuat Arif, Bima, dan Damar. Three.js r179 serta Mediabunny dan encoder AAC versi 1.66.5 ada di `vendor/` dengan lisensinya.
+`index.html` dan `studio.mjs` untuk antarmuka, `stage.mjs`, `minimarket.mjs`, `office-lobby.mjs`, dan `office-flashback.mjs` untuk set dan kamera, `actor-motion.mjs` untuk pose dan gestur, `episode.mjs` dan empat file JSON episode untuk pencatatan shot, `audio.mjs` dan `fixed-export.mjs` untuk audio dan ekspor, serta `compositor.mjs` untuk compositing. `models/` memuat Arif, Bima, dan Damar. Three.js r179 serta Mediabunny dan encoder AAC versi 1.66.5 ada di `vendor/` dengan lisensinya.

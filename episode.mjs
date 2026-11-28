@@ -5,9 +5,10 @@ export const cast = {
   damar: { name:'Damar', color:'#ff976e', file:'03-damar.glb', x:0, z:-.18, yaw:.015, resting:'Skeptis' },
   bima: { name:'Bima', color:'#a8d8ff', file:'02-bima.glb', x:.66, z:.035, yaw:-.31, resting:'Netral' },
 };
-export const sceneNames = {warkop:'Warkop', trotoar:'Trotoar', minimarket:'Minimarket'};
+export const sceneNames = {warkop:'Warkop', trotoar:'Trotoar', minimarket:'Minimarket', lobby_kantor:'Lobby Kantor'};
 
-export const cameras = ['cam_arif','cam_bima','cam_damar','cam_wide','cam_minimarket_wide'];
+export const cameraScenes = {cam_minimarket_wide:'minimarket', cam_flashback_office:'lobby_kantor'};
+export const cameras = ['cam_arif','cam_bima','cam_damar','cam_wide',...Object.keys(cameraScenes)];
 export const presets = {
   ...expressions,
   Sarkas: { smile:.47, squint:.42, browUp:.46, lookRight:.17 },
@@ -39,7 +40,7 @@ export function validateEpisode(input) {
     invalid('Episode harus punya title.');
   }
   if (input.scene!==undefined && (typeof input.scene!=='string' || !Object.hasOwn(sceneNames,input.scene))) {
-    invalid('Scene harus warkop, trotoar, atau minimarket.');
+    invalid('Scene harus warkop, trotoar, minimarket, atau lobby_kantor.');
   }
   if (!Number.isFinite(input.duration) || input.duration <= 0 || input.duration > 600) {
     invalid('Duration harus lebih dari 0 dan maksimal 600 detik.');
@@ -65,8 +66,10 @@ export function validateEpisode(input) {
     check(typeof s.text === 'string' && s.text.length <= 1800, 'text harus berupa string (maksimal 1800 karakter).');
     check(s.bodyGesture === undefined || gestures.includes(s.bodyGesture), 'bodyGesture tidak dikenal.');
     check(s.cameraEffect === undefined || cameraEffects.includes(s.cameraEffect), 'cameraEffect tidak dikenal.');
-    check(input.scene==='minimarket'||(s.camera!=='cam_minimarket_wide'&&s.cameraEffect!=='establishing_zoom'),
-      'cam_minimarket_wide dan establishing_zoom perlu scene minimarket.');
+    const cameraScene=cameraScenes[s.camera];
+    check(!cameraScene||input.scene===cameraScene,s.camera+' perlu scene '+cameraScene+'.');
+    check(s.cameraEffect!=='establishing_zoom'||input.scene==='minimarket',
+      'establishing_zoom perlu scene minimarket.');
     check(s.sfx === undefined || sfxNames.includes(s.sfx), 'sfx tidak dikenal.');
     check(s.bgmMute === undefined || typeof s.bgmMute==='boolean', 'bgmMute harus true atau false.');
     for (const field of ['effectAt','sfxAt']) {

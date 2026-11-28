@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/three/GLTFLoader.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 import { animateActor, prepareActor, WALK_PACE } from './actor-motion.mjs';
-import { cast, clamp, getCameraEffectStart, getCameraTransitionDuration } from './episode.mjs';
-import { applyCharacterLook, createSceneReflections, createSurfaceGrain } from './cinema-look.mjs';
+import { cast, clamp, getCameraEffectStart, getCameraTransitionDuration, textFace } from './episode.mjs';
+import { applyCharacterLook, createLobbyReflection, createSceneReflections, createSurfaceGrain } from './cinema-look.mjs';
 import { createMinimarket, minimarketSeating, minimarketTable } from './minimarket.mjs';
+import { createOfficeLobby, lobbyCast } from './office-lobby.mjs';
+import { createOfficeFlashback, flashbackCamera } from './office-flashback.mjs';
 
 function random(seed) {
   return () => {
@@ -988,6 +990,7 @@ function blendCamera(from,to,progress){
   const ease=progress**3*(progress*(6*progress-15)+10);
   const blend=(a,b)=>a+(b-a)*ease;
   return {
+    name:to.name,
     position:from.position.map((value,i)=>blend(value,to.position[i])),
     target:from.target.map((value,i)=>blend(value,to.target[i])),
     roll:blend(from.roll,to.roll),
@@ -1117,13 +1120,26 @@ export async function createStage() {
     cam_wide:{p:[terraceX+.06,1.35,terraceZ+3.22],target:[terraceX,.77,terraceZ-.42],fov:50},
     cam_minimarket_wide:{p:[.06,3.46,11.6],target:[0,1.75,-.25],fov:85.5},
   };
+  const lobbyAngles={
+    cam_arif:{p:[-.44,1.49,2.38],target:[-.65,1.27,.18],fov:37.5},
+    cam_bima:{p:[.82,1.53,2.25],target:[.66,1.34,.15],fov:37},
+    cam_damar:{p:[.16,1.51,2.23],target:[0,1.34,-.04],fov:35.5},
+    cam_wide:{p:[.69,1.64,4.18],target:[-.16,1.31,-.18],fov:60},
+    cam_flashback_office:flashbackCamera,
+  };
   let activeScene;
   let minimarket;
+  let lobby;
+  let lobbyReflection;
+  let lobbyFootContacts;
+  let flashback;
+  let flashbackScene;
   function setEnvironment(name){
     if(name===activeScene) return;
     activeScene=name;
     const walking=name==='trotoar';
     const shopping=name==='minimarket';
+    const office=name==='lobby_kantor';
     if(shopping&&!minimarket){
       minimarket=createMinimarket(reflections.trotoar);
       scene.add(minimarket.root);
@@ -1137,8 +1153,16 @@ export async function createStage() {
         }
       }
     }
+    if(office&&!lobby){
+      lobbyReflection=createLobbyReflection(renderer);
+      lobby=createOfficeLobby(lobbyReflection);
+      scene.add(lobby.root);
+      lobby.attachLaptopBag(modelRoots.arif);
+      lobbyFootContacts=Object.values(actors).map(actor=>footContacts(lobby.root,actor,contact));
+    }
     if(minimarket) minimarket.root.visible=shopping;
-    warkop.visible=!walking&&!shopping;
+    if(lobby) lobby.root.visible=office;
+    warkop.visible=!walking&&!shopping&&!office;
     sidewalk.root.visible=walking;
     scene.background.setHex(walking?0x15283c:0x0d1722);
     scene.fog.color.setHex(walking?0x26384c:0x19202b);
@@ -1170,12 +1194,27 @@ export async function createStage() {
       rimLight.color.setHex(0xe0edff);
       rimLight.intensity=1.25;
     }
-    const reflection=walking||shopping?reflections.trotoar:reflections.warkop;
+    if(office){
+      scene.background.setHex(0xb79a86);
+      scene.fog.color.setHex(0xbba899);
+      scene.fog.density=.010;
+      hemi.color.setHex(0xffebe1);
+      hemi.groundColor.setHex(0xa89890);
+      hemi.intensity=1.15;
+      warm.color.setHex(0xffc898);
+      warm.position.set(-3.4,3.1,1.85);
+      warm.intensity=2.16;
+      fill.color.setHex(0xe9efff);
+      fill.intensity=.61;
+      rimLight.color.setHex(0xffe4c9);
+      rimLight.intensity=.72;
+    }
+    const reflection=office?lobbyReflection:walking||shopping?reflections.trotoar:reflections.warkop;
     for(const material of reflectiveCharacterMaterials){
       if(Boolean(material.envMap)!==Boolean(reflection)) material.needsUpdate=true;
       material.envMap=reflection;
     }
-    const positions=walking?walkingPositions:shopping?minimarketSeating:cast;
+    const positions=office?lobbyCast:walking?walkingPositions:shopping?minimarketSeating:cast;
     for(const [id,model] of Object.entries(modelRoots)){
       const {x,z,yaw}=positions[id];
       model.position.set(x,0,z);
@@ -1185,9 +1224,10 @@ export async function createStage() {
 
   function cameraFrame(shot,shotTime,time,sceneTime,sceneName,selectedCamera,pushIn){
     const walking=sceneName==='trotoar';
-    const cameraName=selectedCamera||shot?.camera||'cam_wide';
-    const presets=walking?sidewalkAngles:sceneName==='minimarket'?minimarketAngles:angles;
-    const angle=presets[cameraName]??presets.cam_wide;
+    const requested=selectedCamera||shot?.camera||'cam_wide';
+    const presets=sceneName==='lobby_kantor'?lobbyAngles:walking?sidewalkAngles:sceneName==='minimarket'?minimarketAngles:angles;
+    const cameraName=Object.hasOwn(presets,requested)?requested:'cam_wide';
+    const angle=presets[cameraName];
     const elapsed=shot?shotTime-shot.start:0;
     const duration=shot?shot.end-shot.start:1;
     const effect=(selectedCamera&&selectedCamera!==shot?.camera)?'none':shot?.cameraEffect??'none';
@@ -1206,12 +1246,27 @@ export async function createStage() {
     const explain=actorGesture==='tired_explain';
     const handRoom=quotes?-.046:explain?-.065:0;
     return {
+      name:cameraName,
       position:[angle.p[0]+side,angle.p[1]+rise,angle.p[2]],
       target:[angle.target[0]+side*.30+handRoom,angle.target[1]+rise*.29+punch*.048,angle.target[2]],
       roll:shake*.012*Math.sin((elapsed-start)*68),
       fov:angle.fov+(quotes?10.5:explain?3.0:0),
       zoom:1+push+punch*.28,
     };
+  }
+
+  function renderFlashback(shot,time,voice){
+    if(!flashback){
+      flashback=createOfficeFlashback(reflections.trotoar);
+      flashbackScene=new THREE.Scene();
+      flashbackScene.background=new THREE.Color(0x65727d);
+      flashbackScene.add(flashback.root);
+    }
+    const elapsed=shot?time-shot.start:0;
+    const effectAt=shot?.camera==='cam_flashback_office'?getCameraEffectStart(shot):.4;
+    flashback.update({elapsed,effectAt,speechTime:elapsed,duration:shot?shot.end-shot.start:undefined,
+      voice:voice??(shot?.text.trim()?textFace(shot,elapsed):null),text:shot?.text??''});
+    renderer.render(flashbackScene,camera);
   }
 
   function draw({shot,previousShot,time,voice,selectedCamera,pushIn,scene:sceneName='warkop',sceneTime=time}){
@@ -1225,7 +1280,8 @@ export async function createStage() {
         const from=establishing
           ?cameraFrame(shot,start,start,sceneTime+start-time,sceneName,'cam_minimarket_wide',pushIn)
           :cameraFrame(previousShot,previousShot.end,time,sceneTime,sceneName,'',pushIn);
-        frame=blendCamera(from,frame,progress);
+        // Different rooms don't share a camera path. A transition across rooms cuts at the boundary.
+        if((from.name==='cam_flashback_office')===(frame.name==='cam_flashback_office')) frame=blendCamera(from,frame,progress);
       }
     }
     camera.position.set(...frame.position);
@@ -1234,13 +1290,22 @@ export async function createStage() {
     camera.fov=frame.fov;
     camera.zoom=frame.zoom;
     camera.updateProjectionMatrix();
+    if(frame.name==='cam_flashback_office'){
+      renderFlashback(shot,time,voice);
+      return frame.name;
+    }
     for(const [i,id] of Object.keys(cast).entries()) animateActor(actors[id],id,shot,time,voice,87+i*114,sceneName,sceneTime,previousShot);
     if(sceneName==='trotoar') {
       for(const update of updateFootContacts) update();
       sidewalk.update(sceneTime);
     }else if(sceneName==='minimarket') minimarket.update(sceneTime);
+    else if(sceneName==='lobby_kantor'){
+      for(const update of lobbyFootContacts) update();
+      lobby.update(sceneTime);
+    }
     else animateStreet(time);
     renderer.render(scene,camera);
+    return frame.name;
   }
   return {canvas:renderer.domElement,size:(w,h)=>renderer.setSize(w,h,false),draw,setBackdrop};
 }

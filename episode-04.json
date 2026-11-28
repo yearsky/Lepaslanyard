@@ -1,0 +1,17 @@
+{
+  "title": "Pulang tenggo kayak maling",
+  "scene": "lobby_kantor",
+  "duration": 41.5,
+  "shots": [
+    {"id":"01","start":0,"end":4.6,"speaker":"arif","camera":"cam_arif","cameraEffect":"slow_push","expression":"Lelah","headMotion":"tired_shake","bodyGesture":"tired_explain","sfx":"none","text":"Lu sadar nggak sih, di kantor kita itu pulang jam lima tepat rasanya kayak maling?","voiceFile":"vo/episode-04/01-arif.mp3"},
+    {"id":"02","start":4.6,"end":8,"speaker":"bima","camera":"cam_bima","cameraEffect":"slow_push","expression":"Antusias","headMotion":"eager_nod","bodyGesture":"eager_lean","sfx":"ding","text":"Kok gitu, Bang? Kan jam kerja kita emang sampe jam lima?","voiceFile":"vo/episode-04/02-bima.mp3"},
+    {"id":"03","start":8,"end":10.6,"speaker":"arif","camera":"cam_arif","cameraEffect":"slow_push","expression":"Sarkas","headMotion":"sarcastic_tilt","bodyGesture":"tired_explain","sfx":"none","text":"Iya, tapi begitu lu berdiri mau beresin tas...","voiceFile":"vo/episode-04/03-arif.mp3"},
+    {"id":"04","start":10.6,"end":14.5,"speaker":"arif","camera":"cam_flashback_office","cameraEffect":"punch_zoom","effectAt":0.4,"expression":"Sarkas","headMotion":"still","bodyGesture":"idle","sfx":"vine_boom","sfxCues":[{"name":"record_scratch","at":0}],"text":"...satu ruangan langsung nengok barengan: 'Lho, udah pulang? Enak banget ya...'","voiceFile":"vo/episode-04/04-arif.mp3"},
+    {"id":"05","start":14.5,"end":15.8,"speaker":"damar","camera":"cam_damar","cameraEffect":"punch_zoom","effectAt":0,"expression":"KetawaSinis","headMotion":"still","bodyGesture":"laugh_chuckle","sfx":"laugh_chuckle","text":""},
+    {"id":"06","start":15.8,"end":22.5,"speaker":"damar","camera":"cam_damar","cameraEffect":"punch_zoom","effectAt":4.5,"expression":"Skeptis","headMotion":"deadpan_turn","bodyGesture":"deadpan_chill","sfx":"pop_accent","text":"Padahal mereka yang masih duduk sampe jam tujuh itu juga bukan kerja—cuma lagi bingung mau makan malem apa sambil nunggu bos cabut duluan.","voiceFile":"vo/episode-04/06-damar.mp3"},
+    {"id":"07","start":22.5,"end":28,"speaker":"bima","camera":"cam_bima","cameraEffect":"slow_push","expression":"Kaget","headMotion":"eager_nod","bodyGesture":"eager_lean","sfx":"question_boing","text":"Pantes kemarin gue pura-pura buka Excel kosong setengah jam cuma biar nggak jadi orang pertama yang keluar...","voiceFile":"vo/episode-04/07-bima.mp3"},
+    {"id":"08","start":28,"end":29.2,"speaker":"arif","camera":"cam_arif","cameraEffect":"micro_shake","expression":"Lelah","headMotion":"still","bodyGesture":"shock_freeze","sfx":"record_scratch","text":""},
+    {"id":"09","start":29.2,"end":35.8,"speaker":"damar","camera":"cam_damar","cameraEffect":"punch_zoom","effectAt":4.4,"expression":"Skeptis","headMotion":"deadpan_turn","bodyGesture":"deadpan_chill","sfx":"vine_boom","text":"Selamat ya, Bim. Lu udah resmi lulus jadi pekerja kantoran Indonesia: kerjaan kelar jam empat, pulangnya jam setengah tujuh demi sopan santun.","voiceFile":"vo/episode-04/09-damar.mp3"},
+    {"id":"10","start":35.8,"end":41.5,"speaker":"arif","camera":"cam_wide","cameraEffect":"pull_back","transitionDuration":1.2,"expression":"KetawaGetir","reactions":{"arif":"KetawaGetir","damar":"Skeptis","bima":"Kaget"},"reactionGestures":{"bima":"shock_freeze"},"headMotion":"tired_shake","bodyGesture":"tired_explain","sfx":"outro_chime","text":"Lu tim pulang tenggo bodo amat, atau tim nunggu ada satu orang berdiri dulu baru ikut pulang? Drop di komen.","voiceFile":"vo/episode-04/10-arif.mp3"}
+  ]
+}

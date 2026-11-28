@@ -42,9 +42,25 @@ function captionAt(shot,time){
   return {group,active:group.times.findLastIndex(start=>start<=time)};
 }
 
-export function compose(ctx, stageCanvas, shot, time, subtitles) {
+function drawFlashback(ctx, source, w, h) {
+  ctx.save();
+  ctx.filter='saturate(0.83) sepia(0.10)';
+  ctx.drawImage(source,0,0,w,h);
+  ctx.filter='none';
+  ctx.scale(w,h);
+  const shade=ctx.createRadialGradient(.5,.46,.25,.5,.46,.72);
+  shade.addColorStop(0,'rgba(88,50,27,0)');
+  shade.addColorStop(.61,'rgba(88,50,27,.09)');
+  shade.addColorStop(1,'rgba(38,24,18,.34)');
+  ctx.fillStyle=shade;
+  ctx.fillRect(0,0,1,1);
+  ctx.restore();
+}
+
+export function compose(ctx, stageCanvas, shot, time, subtitles, camera) {
   const {width:w,height:h}=ctx.canvas;
-  ctx.drawImage(stageCanvas,0,0,w,h);
+  if(camera==='cam_flashback_office') drawFlashback(ctx,stageCanvas,w,h);
+  else ctx.drawImage(stageCanvas,0,0,w,h);
   if(!subtitles||!shot?.text.trim()) return;
   const elapsed=time-shot.start;
   const caption=captionAt(shot,elapsed);

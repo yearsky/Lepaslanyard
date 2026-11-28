@@ -121,3 +121,15 @@ export function createSceneReflections(renderer) {
   generator.dispose();
   return reflections;
 }
+
+export function createLobbyReflection(renderer) {
+  if (!renderer.extensions.has('EXT_color_buffer_float')) return null;
+  const generator = new THREE.PMREMGenerator(renderer);
+  const reflection = reflectedStage(generator,0x62564c,[
+    [[-3.1,1.55,.2],[3.3,2.8],0xffc085,3.15],
+    [[.6,2.8,-.15],[1.8,2.4],0xfff0da,1.75],
+    [[2.7,1.05,1.8],[1.3,2.2],0xacb6c1,1.28],
+  ]);
+  generator.dispose();
+  return reflection;
+}
