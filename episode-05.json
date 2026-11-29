@@ -3,7 +3,7 @@
   "scene": "pantai",
   "duration": 41.0,
   "shots": [
-    {"id":"01","start":0,"end":4.2,"speaker":"arif","camera":"cam_arif","cameraEffect":"pantai_reveal","expression":"Lelah","headMotion":"tired_shake","bodyGesture":"tired_explain","sfx":"none","text":"Gue baru sadar, kata 'cuti' di kantor gue itu ternyata cuma singkatan...","voiceFile":"vo/episode-05/01-arif.mp3"},
+    {"id":"01","start":0,"end":4.2,"speaker":"arif","camera":"cam_arif","cameraEffect":"pantai_reveal","expression":"Lelah","headMotion":"tired_shake","bodyGesture":"tired_explain","sfx":"none","text":"Gue baru sadar, kata 'cuti' di kantor kita itu ternyata cuma singkatan...","voiceFile":"vo/episode-05/01-arif.mp3"},
     {"id":"02","start":4.2,"end":6.5,"speaker":"bima","camera":"cam_bima","cameraEffect":"slow_push","expression":"Antusias","headMotion":"eager_nod","bodyGesture":"eager_lean","sfx":"ding","text":"Singkatan apaan, Bang?","voiceFile":"vo/episode-05/02-bima.mp3"},
     {"id":"03","start":6.5,"end":10.5,"speaker":"arif","camera":"cam_arif","cameraEffect":"punch_zoom","effectAt":1.4,"expression":"Sarkas","headMotion":"sarcastic_tilt","bodyGesture":"sarcastic_quotes","sfx":"vine_boom","text":"Cuma pindah tempat... buat buka laptop sambil liat pantai.","voiceFile":"vo/episode-05/03-arif.mp3"},
     {"id":"04","start":10.5,"end":11.8,"speaker":"damar","camera":"cam_damar","cameraEffect":"punch_zoom","effectAt":0,"expression":"KetawaSinis","headMotion":"still","bodyGesture":"laugh_chuckle","sfx":"laugh_chuckle","text":""},
@@ -15,7 +15,7 @@
     },
     {"id":"06","start":18.8,"end":24.5,"speaker":"bima","camera":"cam_bima","cameraEffect":"slow_push","expression":"Kaget","headMotion":"eager_nod","bodyGesture":"eager_lean","sfx":"question_boing","text":"Kalau gue sih nggak enak kalau nggak bales, Bang. Takut dikira nggak peduli sama tim...","voiceFile":"vo/episode-05/06-bima.mp3"},
     {"id":"07","start":24.5,"end":25.7,"speaker":"arif","camera":"cam_arif","cameraEffect":"micro_shake","expression":"Lelah","headMotion":"still","bodyGesture":"shock_freeze","sfx":"record_scratch","text":""},
-    {"id":"08","start":25.7,"end":34.2,"speaker":"damar","camera":"cam_damar","cameraEffect":"punch_zoom","effectAt":5,"expression":"Skeptis","headMotion":"deadpan_turn","bodyGesture":"deadpan_chill","sfx":"vine_boom","text":"Tenang, Bim. Pas lu beneran sakit nanti, tim lu juga peduli kok—peduli nanya kerjaan lu udah di-backup ke siapa.","voiceFile":"vo/episode-05/08-damar.mp3"},
+    {"id":"08","start":25.7,"end":34.2,"speaker":"damar","camera":"cam_damar","cameraEffect":"punch_zoom","effectAt":5,"expression":"Skeptis","headMotion":"deadpan_turn","bodyGesture":"deadpan_chill","sfx":"vine_boom","text":"Tenang, Bim. Pas lu beneran sakit nanti, kantor kita juga peduli kok—peduli nanya kerjaan lu udah di-backup ke siapa.","voiceFile":"vo/episode-05/08-damar.mp3"},
     {"id":"09","start":34.2,"end":41,"speaker":"arif","camera":"cam_wide","cameraEffect":"pull_back","transitionDuration":1.2,"expression":"KetawaGetir","reactions":{"arif":"KetawaGetir","damar":"Skeptis","bima":"Kaget"},"reactionGestures":{"bima":"shock_freeze"},"headMotion":"tired_shake","bodyGesture":"tired_explain","sfx":"outro_chime","text":"Lu tim matiin notif total pas cuti, atau tim masih buka laptop di hotel? Tulis di komen.","voiceFile":"vo/episode-05/09-arif.mp3"}
   ]
 }
