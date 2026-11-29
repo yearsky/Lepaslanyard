@@ -8,7 +8,8 @@ import { createMinimarket, minimarketSeating, minimarketTable } from './minimark
 import { createOfficeLobby, lobbyCast } from './office-lobby.mjs';
 import { createOfficeFlashback, flashbackCamera } from './office-flashback.mjs';
 import { createBeachEnvironment } from './beach-environment.mjs';
-import { beachCast, createBeachCafe } from './beach-cafe.mjs';
+import { beachCast, beachTable, createBeachCafe } from './beach-cafe.mjs';
+import { setVacationWardrobe } from './beach-wardrobe.mjs';
 
 function random(seed) {
   return () => {
@@ -1004,20 +1005,20 @@ function blendCamera(from,to,progress){
 
 function revealBeach(from,to,elapsed,duration){
   const retreatEnd=PANTAI_REVEAL_HOLD;
-  const retreat={...from,position:from.position.map((n,i)=>n+[.16,.055,.32][i]),fov:from.fov+3.2};
+  const retreat={...from,position:from.position.map((n,i)=>n+[.14,.055,.32][i]),fov:from.fov+3.2};
   if(elapsed<=retreatEnd) return blendCamera(from,retreat,clamp(elapsed/retreatEnd));
   if(elapsed>=duration) return to;
 
   const progress=(elapsed-retreatEnd)/(duration-retreatEnd);
   const frame=blendCamera(retreat,to,progress);
   const orbit=smoother(progress);
-  // Orbit between the table and the light poles on the open side of the deck.
-  const centerX=.39, centerZ=-.15;
+  // Orbit along the open side of the round table, across from the umbrella.
+  const centerX=beachTable.x+.30, centerZ=beachTable.z+.04;
   const x1=retreat.position[0]-centerX, z1=retreat.position[2]-centerZ;
   const x2=to.position[0]-centerX, z2=to.position[2]-centerZ;
   const start=Math.atan2(x1,z1), end=Math.atan2(x2,z2);
   const angle=THREE.MathUtils.lerp(start,end,orbit);
-  const radius=THREE.MathUtils.lerp(Math.hypot(x1,z1),Math.hypot(x2,z2),orbit)-.08*Math.sin(Math.PI*orbit);
+  const radius=THREE.MathUtils.lerp(Math.hypot(x1,z1),Math.hypot(x2,z2),orbit)-.12*Math.sin(Math.PI*orbit);
   frame.position[0]=centerX+Math.sin(angle)*radius;
   frame.position[2]=centerZ+Math.cos(angle)*radius;
   return frame;
@@ -1151,12 +1152,13 @@ export async function createStage() {
     cam_wide:{p:[.69,1.64,4.18],target:[-.16,1.31,-.18],fov:60},
     cam_flashback_office:flashbackCamera,
   };
+  const {arif:beachArif,bima:beachBima,damar:beachDamar}=beachCast;
   const beachAngles={
-    cam_arif:{p:[1.14,1.39,-1.88],target:[.64,1.19,.17],fov:37},
-    cam_bima:{p:[-1.05,1.34,-1.91],target:[-.63,1.195,.17],fov:36},
-    cam_damar:{p:[.072,1.37,-1.99],target:[0,1.19,.30],fov:34.5},
-    cam_wide:{p:[2.35,1.60,-3.72],target:[.034,.80,.14],fov:47.5},
-    cam_pantai_back:{p:[1.39,1.47,1.43],target:[.57,.95,-.60],fov:49.5},
+    cam_arif:{p:[beachArif.x-.25,1.40,beachArif.z-2.06],target:[beachArif.x+.02,1.19,beachArif.z],fov:37},
+    cam_bima:{p:[beachBima.x+.25,1.35,beachBima.z-2.06],target:[beachBima.x,1.20,beachBima.z],fov:36},
+    cam_damar:{p:[beachDamar.x+.08,1.39,beachDamar.z-2.34],target:[beachDamar.x,1.19,beachDamar.z],fov:34.5},
+    cam_wide:{p:[2.05,1.72,-3.78],target:[-.15,1.02,.14],fov:52},
+    cam_pantai_back:{p:[1.69,1.61,.96],target:[.55,1,-.58],fov:67},
   };
   const cameraPresets={warkop:angles,trotoar:sidewalkAngles,minimarket:minimarketAngles,lobby_kantor:lobbyAngles,pantai:beachAngles};
   const actorPlacements={warkop:cast,trotoar:walkingPositions,minimarket:minimarketSeating,lobby_kantor:lobbyCast,pantai:beachCast};
@@ -1202,7 +1204,8 @@ export async function createStage() {
       beach=createBeachEnvironment();
       cafe=createBeachCafe(beachReflection);
       scene.add(beach.root,cafe.root);
-      softContact(cafe.root,contact,0,-.27,1.55,.78,.54);
+      const {x,z,radius}=beachTable;
+      softContact(cafe.root,contact,x,z,2.36*radius,2.36*radius,.54);
       for(const {x,z,yaw} of Object.values(beachCast)){
         softContact(cafe.root,contact,x,z,.46,.46,.58);
         for(const foot of [-.117,.117]){
@@ -1287,6 +1290,7 @@ export async function createStage() {
       const {x,z,yaw}=positions[id];
       model.position.set(x,0,z);
       model.rotation.y=yaw;
+      setVacationWardrobe(actors[id],coastal);
     }
   }
 
