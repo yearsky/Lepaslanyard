@@ -134,6 +134,32 @@ const bodyPoses = {
       chuckleJaw: .22 * bounce,
     };
   },
+  phone_parno(phase, seconds) {
+    const lift = smooth(seconds, 0, .46);
+    const recheck = pulse(phase, .66, .16);
+    return {
+      spine: [.057 * lift, -.025 * lift, .013 * lift],
+      chest: [.037 * lift, -.018 * lift, 0],
+      head: [(.31 + .058 * recheck) * lift, -.049 * lift, .035 * lift],
+      phoneGaze: (.69 + .15 * recheck) * lift,
+      phoneWorry: .73 * lift,
+      R: { phone: { mode: 'read', target: [-.157, .918 + .022 * recheck, .268], amount: lift } },
+    };
+  },
+  stop_facepalm(phase, seconds) {
+    const hold = smooth(seconds, 0, .37);
+    const shake = envelope(phase, .16, .29, .76, .98) * Math.sin(2 * Math.PI * 2.2 * seconds);
+    const lean = hold * (.84 + .16 * pulse(phase, .55, .23));
+    return {
+      spine: [.064 * lean, .024 * lean, .024 * lean],
+      chest: [.039 * lean, -.023 * lean, .049 * lean],
+      head: [.143 * hold, .122 * shake, .091 * lean],
+      shrug: .064 * hold,
+      phoneGaze: .25 * hold,
+      phoneWorry: .69 * hold,
+      R: { phone: { mode: 'facepalm', target: [-.151 - .013 * shake, 1.320, .279], amount: hold } },
+    };
+  },
   shock_freeze(phase, seconds) {
     const jolt = envelope(seconds, 0, .11, .19, .47);
     const held = smooth(seconds, 0, .13) * (1 - smooth(phase, .82, 1));
@@ -294,7 +320,37 @@ function orientInModel(bone, orientation, work) {
   bone.quaternion.copy(work.parent.multiply(work.modelRotation).multiply(orientation));
 }
 
+// The phone mounts flat to Hand_R: +Y is the top of the phone and +Z
+// is its glass normal. Build each pose directly in character model space.
+function phoneOrientation(normal, top){
+  const z = new THREE.Vector3(...normal).normalize();
+  const x = new THREE.Vector3(...top).cross(z).normalize();
+  const y = z.clone().cross(x);
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+}
+
+const holdPhone = {
+  carry: phoneOrientation([.862,.124,-.492],[.02,-.981,.191]),
+  read: phoneOrientation([.235,.652,-.721],[-.17,.98,.02]),
+  facepalm: phoneOrientation([-.035,.114,.993],[.18,.981,-.036]),
+};
+
+function phoneTarget(stance, move, work){
+  work.wrist.fromArray(stance.wrist);
+  work.turn.copy(holdPhone.carry);
+  const gesture = move?.phone;
+  if(!gesture) return;
+  work.target.fromArray(gesture.target);
+  work.target.y += stance.lift;
+  work.wrist.lerp(work.target, gesture.amount);
+  work.turn.slerp(holdPhone[gesture.mode], gesture.amount);
+}
+
 function armTarget(arm, move, stance, work) {
+  if(stance?.phoneGrip){
+    phoneTarget(stance, move, work);
+    return;
+  }
   work.wrist.copy(arm.wristRest);
   if (stance) {
     work.wrist.y += stance.lift;
@@ -338,6 +394,9 @@ function poseArm(arm, move, actor, stance, priorMove, blend) {
   if (stance?.grip) {
     move = undefined;
     priorMove = undefined;
+  } else if(stance?.phoneGrip) {
+    if(!move?.phone) move = undefined;
+    if(!priorMove?.phone) priorMove = undefined;
   }
   arm.upper.quaternion.copy(arm.upperRest);
   arm.forearm.quaternion.copy(arm.forearmRest);
@@ -376,6 +435,12 @@ const gait = {
   bima: { period: 1.04, offset: .42, clearance: .094, bob: .013, swing: .144, lean: .058 },
 };
 
+function outsoleHeight(pitch) {
+  const cosine = Math.cos(pitch);
+  const sine = Math.sin(pitch);
+  return .05824 * cosine + .0442 * sine + Math.hypot(.03328 * cosine, .1092 * sine);
+}
+
 function strideFoot(phase, profile, sign, leg) {
   const sweep = WALK_PACE * profile.period * stanceFraction;
   const contact = phase < stanceFraction;
@@ -397,12 +462,9 @@ function strideFoot(phase, profile, sign, leg) {
 
   // The outsole is an ellipsoid in the Blender rig. Its rotated lowest point
   // determines ankle height so heel strikes and toe-offs still touch the ground.
-  const cosine = Math.cos(pitch);
-  const sine = Math.sin(pitch);
-  const sole = .05824 * cosine + .0442 * sine + Math.hypot(.03328 * cosine, .1092 * sine);
   return {
     x: sign * (.096 + .042 * lift),
-    height: leg.ankle.y + (sole - .09152) + lift,
+    height: leg.ankle.y + (outsoleHeight(pitch) - .09152) + lift,
     z: forward + .011,
     pitch,
   };
@@ -459,13 +521,24 @@ function plantLegs(actor, feet, hipY, sway, pitch, yaw, tilt) {
   return lift;
 }
 
-export function walkCycle(actor, id, time) {
+function settlingFoot(foot, leg, sign, blend){
+  const pitch = foot.pitch * blend;
+  const swingHeight = Math.max(0, foot.height - leg.ankle.y - (outsoleHeight(foot.pitch) - .09152));
+  return {
+    x: lerp(sign * .108, foot.x, blend),
+    z: lerp(.021 + sign * .033, foot.z, blend),
+    height: leg.ankle.y + (outsoleHeight(pitch) - .09152) + swingHeight * blend,
+    pitch,
+  };
+}
+
+export function walkCycle(actor, id, time, amplitude = 1) {
   const profile = gait[id];
   const cycle = time / profile.period + profile.offset;
   const phase = cycle - Math.floor(cycle);
   const angle = phase * 2 * Math.PI;
-  const sway = .021 * Math.sin(angle);
-  const twist = Math.cos(angle);
+  const sway = .021 * Math.sin(angle) * amplitude;
+  const twist = Math.cos(angle) * amplitude;
   const feet = {
     L: strideFoot(phase, profile, 1, actor.legs.L),
     R: strideFoot((phase + .5) % 1, profile, -1, actor.legs.R),
@@ -473,17 +546,19 @@ export function walkCycle(actor, id, time) {
   let hipY = .745;
   for (const side of sides) {
     const leg = actor.legs[side];
+    if(amplitude<1) feet[side] = settlingFoot(feet[side], leg, side==='L'?1:-1, amplitude);
     const foot = feet[side];
     const reach = leg.upperLength + leg.lowerLength;
     const horizontal = Math.hypot(foot.x - leg.thighCenter.x - sway, foot.z - leg.thighCenter.z);
     const thighOffset = leg.thighCenter.y - actor.hipsCenter.y;
     const limit = foot.height + Math.sqrt(Math.max(0, (reach - .013) ** 2 - horizontal ** 2)) - thighOffset;
-    const preferred = reach + leg.ankle.y - .050 - profile.bob * Math.cos(2 * angle);
+    const preferred = reach + leg.ankle.y - (amplitude===1?.050:lerp(.037,.050,amplitude))
+      - profile.bob * Math.cos(2 * angle) * amplitude;
     // The pelvis stays within reach of both feet as the supporting leg changes.
     hipY = softMin(softMin(hipY, limit, .010), preferred, .010);
   }
 
-  const lift = plantLegs(actor, feet, hipY, sway, .013, -.047 * twist, .029 * Math.sin(angle));
+  const lift = plantLegs(actor, feet, hipY, sway, .013, -.047 * twist, .029 * Math.sin(angle) * amplitude);
 
   // Walkers share the ground speed but each advances at their own cadence.
   const arm = (arm, sign) => {
@@ -500,7 +575,21 @@ export function walkCycle(actor, id, time) {
       curl: [.14, .21, .26, .31, .22],
     };
   };
-  return { profile, twist, L: arm(actor.arms.L, 1), R: arm(actor.arms.R, -1) };
+  const leanProfile = amplitude===1?profile:{...profile,lean:lerp(.013,profile.lean,amplitude)};
+  return { profile:leanProfile, twist, L: arm(actor.arms.L, 1), R: arm(actor.arms.R, -1) };
+}
+
+function nighttimeWalk(actor, id, sceneTime, walkState){
+  const stance = walkCycle(actor,id,walkState?.time ?? sceneTime,clamp(walkState?.blend ?? 1));
+  if(id==='arif'){
+    const grip=stance.R;
+    grip.phoneGrip=true;
+    grip.wrist[0]-=.015;
+    grip.wrist[1]+=.017;
+    grip.wrist[2]*=.66;
+    grip.curl=[.52,.70,.74,.69,.43];
+  }
+  return stance;
 }
 
 const lobbyPostures = {
@@ -618,11 +707,12 @@ function applyBody(actor, posture, pose, head, glanceYaw, time, seed, stance, pr
   }
 }
 
-export function animateActor(actor, id, shot, time, voice, seed, scene = 'warkop', sceneTime = time, previousShot) {
+export function animateActor(actor, id, shot, time, voice, seed, scene = 'warkop', sceneTime = time, previousShot, walkState) {
   const { resting, x } = actor.config;
   const { focal, seconds, phase, gesture, pose, preset, head } = shotMotion(shot, id, resting, time);
   const speaking = focal && Boolean(shot.text.trim());
-  const blendWindow = shot && Math.min(.12, (shot.end - shot.start) * .5);
+  const withPhone = scene === 'trotoar_malam' && id === 'arif';
+  const blendWindow = shot && Math.min(withPhone?.27:.12, (shot.end - shot.start) * .5);
   const blend = shot && previousShot?.end === shot.start ? smooth(seconds, 0, blendWindow) : 1;
   // A shot cut blends only motion targets. Voice and gait still sample the current frame.
   const prior = blend < 1 ? shotMotion(previousShot, id, resting, previousShot.end) : null;
@@ -664,10 +754,20 @@ export function animateActor(actor, id, shot, time, voice, seed, scene = 'warkop
   const [lookLeft, lookRight, glanceYaw] = previousGlance ? blendAxes(previousGlance, glance, blend) : glance;
   weights.lookLeft = lookLeft;
   weights.lookRight = lookRight;
+  if(withPhone){
+    const down = lerp(prior?.pose.phoneGaze ?? 0, pose.phoneGaze ?? 0, blend);
+    const worry = lerp(prior?.pose.phoneWorry ?? 0, pose.phoneWorry ?? 0, blend);
+    weights.lookDown = Math.max(weights.lookDown ?? 0, down);
+    weights.lookRight = lerp(weights.lookRight, .18, down);
+    weights.browDown = Math.max(weights.browDown ?? 0, worry);
+    weights.frown = Math.max(weights.frown ?? 0, .55 * worry);
+    weights.squint = Math.max(weights.squint ?? 0, .31 * worry);
+  }
   actor.rig.set(weights);
   const stance = scene === 'trotoar' ? walkCycle(actor, id, sceneTime)
-    : scene === 'lobby_kantor' ? lobbyStand(actor, id, sceneTime)
-      : null;
+    : scene === 'trotoar_malam' ? nighttimeWalk(actor, id, sceneTime, walkState)
+      : scene === 'lobby_kantor' ? lobbyStand(actor, id, sceneTime)
+        : null;
   if (!stance) resetLegs(actor);
   const headMotion = prior ? blendAxes(prior.head, head, blend) : head;
   applyBody(actor, seatedPostures[id], pose, headMotion, glanceYaw, time, seed, stance, prior?.pose, blend);

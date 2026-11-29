@@ -10,6 +10,7 @@ import { createOfficeFlashback, flashbackCamera } from './office-flashback.mjs';
 import { createBeachEnvironment } from './beach-environment.mjs';
 import { beachCast, beachTable, createBeachCafe } from './beach-cafe.mjs';
 import { setVacationWardrobe } from './beach-wardrobe.mjs';
+import { createNightSidewalk } from './night-sidewalk.mjs';
 
 function random(seed) {
   return () => {
@@ -541,9 +542,10 @@ function streetLife(scene,walking=false){
     scene.add(root);
   }
 
-  if(walking) return function animateTraffic(time){
+  if(walking) return function animateTraffic(time,distance){
     for(const [index,{root,phase,speed}] of vehicles.entries()){
-      const passage=phase*2.29+index*.73+time*(speed*2.07-WALK_PACE);
+      const relative=distance===undefined?time*(speed*2.07-WALK_PACE):time*speed*2.07-distance;
+      const passage=phase*2.29+index*.73+relative;
       root.position.z=wrapBetween(passage,-30,16);
       root.visible=root.position.z<7&&root.position.z>-26;
     }
@@ -799,7 +801,7 @@ function sudirmanGround(scene,reflection){
   };
 }
 
-function sudirmanStreetProps(scene){
+function sudirmanStreetProps(scene,market){
   const black=std(0x22262b,.76);
   const amber=std(0xce9c40,.60);
   const pole=std(0x3c4c4b,.60,{metalness:.22});
@@ -859,8 +861,10 @@ function sudirmanStreetProps(scene){
     const module=new THREE.Group();
     for(const z of [-2.5,-.88,.74,2.36]) bollard(module,z);
     lamp(module,-1.45);
-    tree(module,1.49,2.0,720+segment%3);
-    if(segment%2===0) tree(module,2.53,-1.97,531+segment%3);
+    if(!market){
+      tree(module,1.49,2.0,720+segment%3);
+      if(segment%2===0) tree(module,2.53,-1.97,531+segment%3);
+    }
     scene.add(module);
     batchRigidMeshes(module);
     tiles.push(module);
@@ -971,24 +975,106 @@ function sudirmanOffices(scene) {
   };
 }
 
-function createSidewalk(reflection) {
+function createSidewalk(reflection,market=false) {
   const root=new THREE.Group();
   const scrollGround=sudirmanGround(root,reflection);
   const traffic=streetLife(root,true);
-  const scrollProps=sudirmanStreetProps(root);
+  const scrollProps=sudirmanStreetProps(root,market);
   const scrollOffices=sudirmanOffices(root);
-  function update(time){
-    const distance=time*WALK_PACE;
-    scrollGround(distance);
-    scrollProps(distance);
-    scrollOffices(distance);
-    traffic(time);
+  function update(time,distance){
+    const traveled=distance??time*WALK_PACE;
+    scrollGround(traveled);
+    scrollProps(traveled);
+    scrollOffices(traveled);
+    traffic(time,distance);
   }
   return {root,update};
 }
 
 const smooth=t=>{const u=clamp(t);return u*u*(3-2*u);};
 const smoother=t=>t**3*(t*(6*t-15)+10);
+const stopRamp=.4;
+const stopSchedules=new WeakMap();
+
+function nightWalkStops(shots){
+  if(stopSchedules.has(shots)) return stopSchedules.get(shots);
+  const stops=[];
+  for(const shot of shots){
+    if(!shot.walkStop) continue;
+    const start=shot.start+shot.walkStop.at;
+    const end=start+shot.walkStop.hold;
+    const previous=stops.at(-1);
+    if(previous&&start<=previous.end+2*stopRamp) previous.end=Math.max(previous.end,end);
+    else stops.push({start,end});
+  }
+  stopSchedules.set(shots,stops);
+  return stops;
+}
+
+export function sampleNightWalk(shots,time){
+  let lost=0;
+  let blend=1;
+  const area=u=>u**3*(1-u*.5);
+  for(const {start,end} of nightWalkStops(shots)){
+    const brake=Math.min(stopRamp,start);
+    if(time<start-brake) break;
+    const u=brake>0?clamp((time-start+brake)/brake):1;
+    const v=clamp((time-end)/stopRamp);
+    // Integrate the eased speed so camera, ground and steps share one distance.
+    lost+=brake*area(u)+clamp(time-start,0,end-start)+stopRamp*(v-area(v));
+    blend=time<start?1-smooth(u):smooth(v);
+  }
+  return {time:Math.max(0,time-lost),blend};
+}
+
+function attachNightPhone(actor){
+  const phone=new THREE.Group();
+  phone.name='Arif Smartphone';
+  phone.position.set(-.019,.138,.055);
+  const frame=std(0x252e3b,.31,{metalness:.29});
+  const back=std(0x414956,.49);
+  const rim=std(0x0e1720,.31);
+  const shape=new THREE.Shape();
+  const w=.136,h=.266,r=.018;
+  shape.moveTo(-w/2+r,-h/2);
+  shape.lineTo(w/2-r,-h/2);
+  shape.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);
+  shape.lineTo(w/2,h/2-r);
+  shape.quadraticCurveTo(w/2,h/2,w/2-r,h/2);
+  shape.lineTo(-w/2+r,h/2);
+  shape.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);
+  shape.lineTo(-w/2,-h/2+r);
+  shape.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);
+  component(phone,new THREE.ExtrudeGeometry(shape,{depth:.012,bevelEnabled:true,
+    bevelThickness:.002,bevelSize:.002,bevelSegments:2,curveSegments:4}),frame,0,0,-.006);
+  box(phone,back,.046,.052,.007,-.033,.087,-.010);
+  for(const y of [.074,.101]) orb(phone,rim,.009,-.042,y,-.016,[1,1,.35]);
+  box(phone,rim,.005,.039,.006,.069,.047,0);
+
+  const canvas=document.createElement('canvas');
+  canvas.width=96;canvas.height=192;
+  const ctx=canvas.getContext('2d');
+  const background=ctx.createLinearGradient(0,0,0,192);
+  background.addColorStop(0,'#e9f9ff');background.addColorStop(.55,'#a7dbff');background.addColorStop(1,'#447fba');
+  ctx.fillStyle=background;ctx.fillRect(0,0,96,192);
+  ctx.fillStyle='#243a59';ctx.beginPath();ctx.roundRect(32,4,32,6,3);ctx.fill();
+  ctx.fillStyle='#567ea7';ctx.fillRect(0,19,96,21);
+  ctx.fillStyle='#f5fcff';ctx.fillRect(13,25,55,3);
+  for(const [x,y,width] of [[10,51,68],[21,80,62],[10,110,65]]){
+    ctx.fillStyle='#effaff';ctx.beginPath();ctx.roundRect(x,y,width,22,5);ctx.fill();
+    ctx.fillStyle='#86a7c5';ctx.fillRect(x+7,y+9,width-21,3);
+  }
+  const map=new THREE.CanvasTexture(canvas);
+  map.colorSpace=THREE.SRGBColorSpace;
+  const screen=component(phone,new THREE.PlaneGeometry(.119,.240),unlit(0xffffff,{map,toneMapped:false}),0,0,.009);
+  screen.name='Phone Display';
+  const light=new THREE.PointLight(0x99cfff,.35,.75,2);
+  light.name='Phone Screen Light';
+  light.position.set(0,.027,.017);
+  phone.add(light);
+  actor.arms.R.hand.add(phone);
+  return phone;
+}
 
 function blendCamera(from,to,progress){
   const ease=smoother(progress);
@@ -1134,6 +1220,12 @@ export async function createStage() {
     cam_damar:{p:[.23,1.57,1.96],target:[.01,1.381,-.24],fov:35},
     cam_wide:{p:[.438,1.36,3.86],target:[-.084,.842,-.13],fov:49.5},
   };
+  const nightSidewalkAngles={
+    cam_arif:{p:[-.34,1.49,2.28],target:[-.60,1.293,.09],fov:38.5},
+    cam_bima:{p:[.51,1.54,2.34],target:[.60,1.35,-.055],fov:39.5},
+    cam_damar:{p:[-.17,1.57,2.28],target:[.055,1.34,-.24],fov:39},
+    cam_wide:{p:[.54,1.55,4.68],target:[.12,1.02,-.27],fov:50.5},
+  };
   const terraceArif=minimarketSeating.arif;
   const terraceBima=minimarketSeating.bima;
   const terraceDamar=minimarketSeating.damar;
@@ -1160,8 +1252,8 @@ export async function createStage() {
     cam_wide:{p:[2.05,1.72,-3.78],target:[-.15,1.02,.14],fov:52},
     cam_pantai_back:{p:[1.69,1.61,.96],target:[.55,1,-.58],fov:67},
   };
-  const cameraPresets={warkop:angles,trotoar:sidewalkAngles,minimarket:minimarketAngles,lobby_kantor:lobbyAngles,pantai:beachAngles};
-  const actorPlacements={warkop:cast,trotoar:walkingPositions,minimarket:minimarketSeating,lobby_kantor:lobbyCast,pantai:beachCast};
+  const cameraPresets={warkop:angles,trotoar:sidewalkAngles,trotoar_malam:nightSidewalkAngles,minimarket:minimarketAngles,lobby_kantor:lobbyAngles,pantai:beachAngles};
+  const actorPlacements={warkop:cast,trotoar:walkingPositions,trotoar_malam:walkingPositions,minimarket:minimarketSeating,lobby_kantor:lobbyCast,pantai:beachCast};
   let activeScene;
   let minimarket;
   let lobby;
@@ -1172,10 +1264,15 @@ export async function createStage() {
   let beach;
   let cafe;
   let beachReflection;
+  let nightSidewalk;
+  let eveningMarket;
+  let nightFootContacts;
+  let nightPhone;
   function setEnvironment(name){
     if(name===activeScene) return;
     activeScene=name;
-    const walking=name==='trotoar';
+    const night=name==='trotoar_malam';
+    const walking=name==='trotoar'||night;
     const shopping=name==='minimarket';
     const office=name==='lobby_kantor';
     const coastal=name==='pantai';
@@ -1199,6 +1296,14 @@ export async function createStage() {
       lobby.attachLaptopBag(modelRoots.arif);
       lobbyFootContacts=Object.values(actors).map(actor=>footContacts(lobby.root,actor,contact));
     }
+    if(night&&!nightSidewalk){
+      nightSidewalk=createSidewalk(reflections.trotoar,true);
+      eveningMarket=createNightSidewalk(reflections.trotoar);
+      nightSidewalk.root.add(eveningMarket.root);
+      scene.add(nightSidewalk.root);
+      nightFootContacts=Object.values(actors).map(actor=>footContacts(nightSidewalk.root,actor,contact));
+      nightPhone=attachNightPhone(actors.arif);
+    }
     if(coastal&&!beach){
       beachReflection=createBeachReflection(renderer);
       beach=createBeachEnvironment();
@@ -1218,7 +1323,9 @@ export async function createStage() {
     if(lobby) lobby.root.visible=office;
     if(beach) beach.root.visible=cafe.root.visible=coastal;
     warkop.visible=!walking&&!shopping&&!office&&!coastal;
-    sidewalk.root.visible=walking;
+    sidewalk.root.visible=name==='trotoar';
+    if(nightSidewalk) nightSidewalk.root.visible=night;
+    if(nightPhone) nightPhone.visible=night;
     camera.far=coastal?460:65;
     scene.background.setHex(walking?0x15283c:0x0d1722);
     scene.fog.color.setHex(walking?0x26384c:0x19202b);
@@ -1234,6 +1341,18 @@ export async function createStage() {
     fill.intensity=walking?.58:.48;
     rimLight.color.setHex(walking?0x8cbbe2:0x94b7ea);
     rimLight.intensity=walking?1.62:1.25;
+    if(night){
+      scene.background.setHex(0x102133);
+      scene.fog.color.setHex(0x21354a);
+      scene.fog.density=.035;
+      hemi.color.setHex(0xafd0ed);
+      hemi.groundColor.setHex(0x6d605a);
+      hemi.intensity=.87;
+      warm.color.setHex(0xffc99d);
+      warm.intensity=1.63;
+      fill.intensity=.48;
+      rimLight.intensity=1.35;
+    }
     if(shopping){
       scene.background.setHex(0x112033);
       scene.fog.color.setHex(0x1d2c3d);
@@ -1295,7 +1414,7 @@ export async function createStage() {
   }
 
   function cameraFrame(shot,shotTime,time,sceneTime,sceneName,selectedCamera,pushIn){
-    const walking=sceneName==='trotoar';
+    const walking=sceneName==='trotoar'||sceneName==='trotoar_malam';
     const requested=selectedCamera||shot?.camera||'cam_wide';
     const presets=Object.hasOwn(cameraPresets,sceneName)?cameraPresets[sceneName]:angles;
     const cameraName=Object.hasOwn(presets,requested)?requested:'cam_wide';
@@ -1341,9 +1460,11 @@ export async function createStage() {
     renderer.render(flashbackScene,camera);
   }
 
-  function draw({shot,previousShot,time,voice,selectedCamera,pushIn,scene:sceneName='warkop',sceneTime=time}){
+  function draw({shot,previousShot,shots=[],time,voice,selectedCamera,pushIn,scene:sceneName='warkop',sceneTime=time}){
     setEnvironment(sceneName);
-    let frame=cameraFrame(shot,time,time,sceneTime,sceneName,selectedCamera,pushIn);
+    const walk=sceneName==='trotoar_malam'?sampleNightWalk(shots,sceneTime):undefined;
+    const trackingTime=walk?.time??sceneTime;
+    let frame=cameraFrame(shot,time,time,trackingTime,sceneName,selectedCamera,pushIn);
     const establishing=sceneName==='minimarket'&&shot?.cameraEffect==='establishing_zoom';
     const coastalReveal=sceneName==='pantai'&&shot?.cameraEffect==='pantai_reveal';
     if(!selectedCamera&&(coastalReveal||establishing||(shot?.cameraEffect==='pull_back'&&previousShot))){
@@ -1356,7 +1477,7 @@ export async function createStage() {
       }else if(progress<1){
         const from=establishing
           ?cameraFrame(shot,start,start,sceneTime+start-time,sceneName,'cam_minimarket_wide',pushIn)
-          :cameraFrame(previousShot,previousShot.end,time,sceneTime,sceneName,'',pushIn);
+          :cameraFrame(previousShot,previousShot.end,time,trackingTime,sceneName,'',pushIn);
         // Different rooms don't share a camera path. A transition across rooms cuts at the boundary.
         if((from.name==='cam_flashback_office')===(frame.name==='cam_flashback_office')) frame=blendCamera(from,frame,progress);
       }
@@ -1371,10 +1492,15 @@ export async function createStage() {
       renderFlashback(shot,time,voice);
       return frame.name;
     }
-    for(const [i,id] of Object.keys(cast).entries()) animateActor(actors[id],id,shot,time,voice,87+i*114,sceneName,sceneTime,previousShot);
+    for(const [i,id] of Object.keys(cast).entries()) animateActor(actors[id],id,shot,time,voice,87+i*114,sceneName,trackingTime,previousShot,walk);
     if(sceneName==='trotoar') {
       for(const update of updateFootContacts) update();
       sidewalk.update(sceneTime);
+    }else if(walk){
+      const distance=walk.time*WALK_PACE;
+      for(const update of nightFootContacts) update();
+      nightSidewalk.update(sceneTime,distance);
+      eveningMarket.update(sceneTime,distance);
     }else if(sceneName==='minimarket') minimarket.update(sceneTime);
     else if(sceneName==='pantai') beach.update(sceneTime);
     else if(sceneName==='lobby_kantor'){

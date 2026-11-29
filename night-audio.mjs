@@ -381,15 +381,21 @@ export function makeNightSound() {
         play('whoosh',shot.start,effects.whoosh.level);
       }
       const accent=shot.sfx??(shot.cameraEffect==='punch_zoom'?'pop_accent':'none');
-      const chatStarts=shot.phoneChat?.messages.map(message=>shot.phoneChat.showAt+message.at)??[];
-      if(accent!=='wa_ting'||chatStarts.length===0){
+      const chat=shot.phoneChat;
+      // The chat owns notification timing; shot-level accents still work without an overlay.
+      if(accent!=='wa_ting'||!chat){
         playAccent(accent,shot.start+getSfxStart(shot),accent==='laugh_chuckle'?shot.end:episode.duration);
       }
       for(const cue of shot.sfxCues??[]){
-        if(cue.name==='wa_ting'&&chatStarts.some(at=>Math.abs(at-cue.at)<1e-6)) continue;
-        playAccent(cue.name,shot.start+cue.at,shot.end);
+        const chatNotification=cue.name==='wa_ting'
+          && chat?.messages.some(message=>Math.abs(chat.showAt+message.at-cue.at)<1e-6);
+        if(!chatNotification) playAccent(cue.name,shot.start+cue.at,shot.end);
       }
-      for(const at of chatStarts) playAccent('wa_ting',shot.start+at,episode.duration);
+      if(chat){
+        for(const message of chat.messages){
+          if(!message.history) playAccent('wa_ting',shot.start+chat.showAt+message.at,episode.duration);
+        }
+      }
       previousCamera=shot.camera;
       previousEnd=shot.end;
     }

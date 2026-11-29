@@ -62,6 +62,7 @@ const chatWidth=770;
 const chatPadding=24;
 const chatHeader=103;
 const chatGap=13;
+const typingHeight=56;
 
 function fillRound(ctx,x,y,w,h,r,color){
   ctx.beginPath();
@@ -122,6 +123,16 @@ function smoothChat(x){
   return t*t*(3-2*t);
 }
 
+function messageEntrance(message,local){
+  return message.history===true?1:smoothChat((local-message.at)/.19);
+}
+
+function timedEnvelope(elapsed,{at,duration},attack,release){
+  const local=elapsed-at;
+  if(local<=0||local>=duration) return 0;
+  return smoothChat(local/Math.min(attack,duration*.28))*smoothChat((duration-local)/Math.min(release,duration*.30));
+}
+
 function drawChatHeader(ctx){
   ctx.fillStyle='#1d2d32';
   ctx.fillRect(0,0,chatWidth,chatHeader);
@@ -167,8 +178,7 @@ function drawChatHeader(ctx){
   }
 }
 
-function drawChatMessage(ctx,message,box,elapsed){
-  const entered=smoothChat((elapsed-message.at)/.19);
+function drawChatMessage(ctx,message,box,entered){
   if(!entered) return;
   ctx.save();
   ctx.globalAlpha*=entered;
@@ -214,6 +224,27 @@ function drawChatMessage(ctx,message,box,elapsed){
   ctx.restore();
 }
 
+function drawChatTyping(ctx,y,opacity,time){
+  ctx.save();
+  ctx.globalAlpha*=opacity;
+  ctx.translate(chatPadding,y);
+  ctx.font='570 25px system-ui, sans-serif';
+  const label='sedang mengetik';
+  const dots=ctx.measureText(label).width+31;
+  fillRound(ctx,0,0,dots+60,typingHeight,18,'#293a40');
+  ctx.fillStyle='#b7d9cc';
+  ctx.fillText(label,16,36);
+  const alpha=ctx.globalAlpha;
+  for(let dot=0;dot<3;dot++){
+    const phase=.5+.5*Math.sin(time*9-dot*1.05);
+    ctx.globalAlpha=alpha*(.42+.58*phase);
+    ctx.beginPath();
+    ctx.arc(dots+dot*14,30-phase*4,3.6,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawPhoneChat(ctx,chat,elapsed,w,h){
   const duration=chat.duration??PHONE_CHAT_DURATION;
   const local=elapsed-chat.showAt;
@@ -227,7 +258,20 @@ function drawPhoneChat(ctx,chat,elapsed,w,h){
   ctx.textAlign='left';
   ctx.textBaseline='alphabetic';
   const layout=chatLayout(ctx,chat);
-  const size=w/WIDTH*Math.min(1,650/layout.height);
+  const entrances=chat.messages.map(message=>messageEntrance(message,local));
+  const typing=chat.typing?timedEnvelope(local,chat.typing,.10,.12):0;
+  let height=layout.height;
+  let typingTop=0;
+  if(chat.typing||chat.messages.some(message=>message.history===true)){
+    let bottom=chatHeader+19;
+    for(const [index,box] of layout.messages.entries()){
+      bottom+=Math.max(0,box.y+box.h+10*(1-entrances[index])-bottom)*entrances[index];
+    }
+    typingTop=bottom+chatGap;
+    height=bottom+chatPadding+(chatGap+typingHeight)*typing;
+  }
+  const maxHeight=layout.height+(chat.typing?chatGap+typingHeight:0);
+  const size=w/WIDTH*Math.min(1,650/maxHeight);
   const pop=.91+.09*entering+.115*Math.sin(Math.PI*entering)*(1-entering*.5);
   const factor=size*pop;
   const left=(safe.left+safe.right)*w/2;
@@ -239,20 +283,36 @@ function drawPhoneChat(ctx,chat,elapsed,w,h){
   ctx.shadowColor='#000a';
   ctx.shadowBlur=25*size;
   ctx.shadowOffsetY=13*size;
-  fillRound(ctx,-1,-1,chatWidth+2,layout.height+2,30,'#4b6468');
+  fillRound(ctx,-1,-1,chatWidth+2,height+2,30,'#4b6468');
   ctx.shadowColor='transparent';
   ctx.beginPath();
-  ctx.roundRect(0,0,chatWidth,layout.height,29);
+  ctx.roundRect(0,0,chatWidth,height,29);
   ctx.clip();
-  const gradient=ctx.createLinearGradient(0,0,0,layout.height);
+  const gradient=ctx.createLinearGradient(0,0,0,height);
   gradient.addColorStop(0,'#18252b');
   gradient.addColorStop(1,'#111d23');
   ctx.fillStyle=gradient;
-  ctx.fillRect(0,0,chatWidth,layout.height);
+  ctx.fillRect(0,0,chatWidth,height);
   drawChatHeader(ctx);
   for(const [index,message] of chat.messages.entries()){
-    drawChatMessage(ctx,message,layout.messages[index],local);
+    drawChatMessage(ctx,message,layout.messages[index],entrances[index]);
   }
+  if(typing) drawChatTyping(ctx,typingTop,typing,local-chat.typing.at);
+  ctx.restore();
+}
+
+function drawOverthinkingDim(ctx,dim,elapsed,w,h){
+  const opacity=timedEnvelope(elapsed,dim,.25,.35);
+  if(!opacity) return;
+  ctx.save();
+  ctx.globalAlpha*=opacity;
+  ctx.scale(w,h);
+  const shade=ctx.createRadialGradient(.5,.40,.14,.5,.40,.71);
+  shade.addColorStop(0,'rgba(8,12,23,0)');
+  shade.addColorStop(.49,'rgba(8,12,23,.14)');
+  shade.addColorStop(1,'rgba(5,8,18,.68)');
+  ctx.fillStyle=shade;
+  ctx.fillRect(0,0,1,1);
   ctx.restore();
 }
 
@@ -260,9 +320,10 @@ export function compose(ctx, stageCanvas, shot, time, subtitles, camera) {
   const {width:w,height:h}=ctx.canvas;
   if(camera==='cam_flashback_office') drawFlashback(ctx,stageCanvas,w,h);
   else ctx.drawImage(stageCanvas,0,0,w,h);
-  if(shot?.phoneChat) drawPhoneChat(ctx,shot.phoneChat,time-shot.start,w,h);
+  const elapsed=shot?time-shot.start:0;
+  if(shot?.overthinkingDim) drawOverthinkingDim(ctx,shot.overthinkingDim,elapsed,w,h);
+  if(shot?.phoneChat) drawPhoneChat(ctx,shot.phoneChat,elapsed,w,h);
   if(!subtitles||!shot?.text.trim()) return;
-  const elapsed=time-shot.start;
   const caption=captionAt(shot,elapsed);
   if(!caption) return;
   const {group,active}=caption;
