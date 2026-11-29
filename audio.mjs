@@ -352,7 +352,7 @@ export function makeAudio() {
   }
   function prepareSound(episode){
     if(!context) return;
-    night.prepare(context,{sfx:true,ambience:1});
+    night.prepare(context,{sfx:true,ambience:1,scene:episode?.scene});
     if(!bgm) night.musicBuffer(context);
     if(episode) for(const {buffer} of voiceSegments(episode)) voiceWindows(buffer);
   }

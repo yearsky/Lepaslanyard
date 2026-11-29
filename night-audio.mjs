@@ -82,6 +82,11 @@ function ding(samples) {
   bell(samples,.018,1318.51,.23,10.1);
 }
 
+function waTing(samples) {
+  bell(samples,0,987.77,.47,13.2);
+  bell(samples,.073,1318.51,.40,11);
+}
+
 function questionBoing(samples) {
   let phase=0;
   for(let i=0;i<samples.length;i++){
@@ -161,6 +166,7 @@ const effects = {
   laugh_chuckle: {duration:1.32, level:.59, synth:laughChuckle},
   chakszzz: {duration:.36, level:.65, synth:chakszzz},
   soft_chuckle: {duration:.77, level:.29, synth:softChuckle},
+  wa_ting: {duration:.29, level:.42, synth:waTing},
 };
 
 const beat = 60/88;
@@ -272,6 +278,34 @@ function night(samples) {
   }
 }
 
+function beach(samples) {
+  const next=noise(830133);
+  const texture=Float32Array.from(samples,()=>next());
+  const period=samples.length/soundRate;
+  let deep=0,swell=0,wash=0,air=0;
+
+  function filter(input) {
+    deep+=(input-deep)*.0019;
+    swell+=(input-swell)*.012;
+    wash+=(input-wash)*.059;
+    air+=(input-air)*.24;
+  }
+  // Run the filters on the loop's tail first so the shoreline stays continuous.
+  for(let i=Math.max(0,texture.length-8192);i<texture.length;i++) filter(texture[i]);
+  for(let i=0;i<samples.length;i++){
+    const phase=tau*(i/soundRate)/period;
+    filter(texture[i]);
+    const wave=Math.max(0,Math.cos(phase*4-.36+.24*Math.sin(phase)))**1.65;
+    const ebb=Math.max(0,Math.cos(phase*3-1.20))**2;
+    const foam=Math.max(0,Math.cos(phase*4-1.12+.24*Math.sin(phase)))**2.6;
+    const wind=.58+.21*Math.sin(phase+.3)+.14*Math.sin(phase*2-1.0);
+    const body=(swell-deep)*(.34+.66*wave+.24*ebb);
+    const breaking=(wash-swell)*(.09+.24*foam+.085*ebb);
+    const breeze=(deep*.78+(air-wash)*.073)*wind;
+    samples[i]=body+breaking+breeze;
+  }
+}
+
 export function makeNightSound() {
   const bank=new Map();
   let music;
@@ -285,13 +319,16 @@ export function makeNightSound() {
     return bank.get(name);
   }
 
-  function prepare(context,{sfx=false,ambience=0}={}) {
+  function prepare(context,{sfx=false,ambience=0,scene}={}) {
     if(sfx){
       for(const [key,effect] of Object.entries(effects)){
         sample(context,key,effect.duration,effect.synth);
       }
     }
-    if(ambience>0) sample(context,'night',12,night);
+    if(ambience>0){
+      if(scene==='pantai') sample(context,'beach',24,beach);
+      else sample(context,'night',12,night);
+    }
   }
 
   function musicBuffer(context) {
@@ -301,7 +338,8 @@ export function makeNightSound() {
 
   function schedule(context,episode,from,when,{output,ambienceOutput=output,sfx=false,ambience=0,trackSource,laughBuffer}) {
     ambience=Number.isFinite(ambience)?clamp(ambience):0;
-    prepare(context,{sfx,ambience});
+    const beachScene=episode.scene==='pantai';
+    prepare(context,{sfx,ambience,scene:episode.scene});
 
     function play(name,start,level,{loop=false,destination=output,until=episode.duration,buffer=bank.get(name)}={}){
       const begin=Math.max(start,from);
@@ -325,7 +363,7 @@ export function makeNightSound() {
       trackSource?.(source,gain);
     }
 
-    if(ambience>0) play('night',0,ambience*.83,{loop:true,destination:ambienceOutput});
+    if(ambience>0) play(beachScene?'beach':'night',0,ambience*.83,{loop:true,destination:ambienceOutput});
     if(!sfx) return;
     function playAccent(name,at,until){
       if(!Object.hasOwn(effects,name)) return;
@@ -343,8 +381,15 @@ export function makeNightSound() {
         play('whoosh',shot.start,effects.whoosh.level);
       }
       const accent=shot.sfx??(shot.cameraEffect==='punch_zoom'?'pop_accent':'none');
-      playAccent(accent,shot.start+getSfxStart(shot),accent==='laugh_chuckle'?shot.end:episode.duration);
-      for(const cue of shot.sfxCues??[]) playAccent(cue.name,shot.start+cue.at,shot.end);
+      const chatStarts=shot.phoneChat?.messages.map(message=>shot.phoneChat.showAt+message.at)??[];
+      if(accent!=='wa_ting'||chatStarts.length===0){
+        playAccent(accent,shot.start+getSfxStart(shot),accent==='laugh_chuckle'?shot.end:episode.duration);
+      }
+      for(const cue of shot.sfxCues??[]){
+        if(cue.name==='wa_ting'&&chatStarts.some(at=>Math.abs(at-cue.at)<1e-6)) continue;
+        playAccent(cue.name,shot.start+cue.at,shot.end);
+      }
+      for(const at of chatStarts) playAccent('wa_ting',shot.start+at,episode.duration);
       previousCamera=shot.camera;
       previousEnd=shot.end;
     }

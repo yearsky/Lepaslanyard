@@ -294,13 +294,13 @@ function orientInModel(bone, orientation, work) {
   bone.quaternion.copy(work.parent.multiply(work.modelRotation).multiply(orientation));
 }
 
-function armTarget(arm, move, walk, work) {
+function armTarget(arm, move, stance, work) {
   work.wrist.copy(arm.wristRest);
-  if (walk) {
-    work.wrist.y += walk.lift;
-    // The dialogue lift dissolves into the counterstep outside its active beats.
+  if (stance) {
+    work.wrist.y += stance.lift;
+    // The dialogue lift eases back into the locomotion or standing arm pose.
     const weight = move?.raiseWeight ?? clamp(Math.max(move?.directionWeight ?? 0, Math.abs(move?.offset?.[1] ?? 0) * 6.5));
-    work.wrist.lerp(work.target.fromArray(walk.wrist), 1 - weight);
+    work.wrist.lerp(work.target.fromArray(stance.wrist), 1 - weight);
   }
   if (move?.offset) {
     work.wrist.x += move.offset[0];
@@ -309,15 +309,15 @@ function armTarget(arm, move, walk, work) {
   }
   if (move?.raised) {
     work.target.fromArray(move.raised);
-    if (walk) work.target.y += walk.lift;
+    if (stance) work.target.y += stance.lift;
     work.wrist.lerp(work.target, move.raiseWeight);
   }
 
   // Orient the palm independently from the lower arm so contacting the table or
   // moving through an arm swing does not flip the hand at the elbow.
   work.turn.identity();
-  if (walk) {
-    work.direction.fromArray(walk.direction).normalize();
+  if (stance) {
+    work.direction.fromArray(stance.direction).normalize();
     if (move?.direction) {
       work.target.fromArray(move.direction).normalize();
       work.direction.lerp(work.target, move.directionWeight).normalize();
@@ -329,20 +329,24 @@ function armTarget(arm, move, walk, work) {
     work.turn.copy(work.roll.identity().slerp(work.turn, move.directionWeight));
   }
   work.turn.multiply(arm.restHandRotation);
-  const roll = (move?.roll ?? 0) + (walk ? walk.roll * (1 - (move?.directionWeight ?? 0)) : 0);
+  const roll = (move?.roll ?? 0) + (stance ? stance.roll * (1 - (move?.directionWeight ?? 0)) : 0);
   if (roll) work.turn.multiply(work.roll.setFromAxisAngle(localY, roll));
 }
 
-function poseArm(arm, move, actor, walk, priorMove, blend) {
+function poseArm(arm, move, actor, stance, priorMove, blend) {
   const { work } = actor;
+  if (stance?.grip) {
+    move = undefined;
+    priorMove = undefined;
+  }
   arm.upper.quaternion.copy(arm.upperRest);
   arm.forearm.quaternion.copy(arm.forearmRest);
   if (blend < 1) {
-    armTarget(arm, priorMove, walk, work);
+    armTarget(arm, priorMove, stance, work);
     work.priorWrist.copy(work.wrist);
     work.priorPalm.copy(work.turn);
   }
-  armTarget(arm, move, walk, work);
+  armTarget(arm, move, stance, work);
   if (blend < 1) {
     work.wrist.lerp(work.priorWrist, 1 - blend);
     work.turn.slerp(work.priorPalm, 1 - blend);
@@ -350,15 +354,15 @@ function poseArm(arm, move, actor, walk, priorMove, blend) {
   work.palm.copy(work.turn);
 
   // Preserve the seated contact points between gestures.
-  const moving = walk ? 1 : smooth(work.wrist.distanceTo(arm.wristRest), .006, .065);
-  if (walk) work.pole.fromArray(walk.pole);
+  const moving = stance ? 1 : smooth(work.wrist.distanceTo(arm.wristRest), .006, .065);
+  if (stance) work.pole.fromArray(stance.pole);
   else work.pole.copy(arm.elbowRest);
   bendLimb(arm.upper, arm.forearm, arm.hand, arm.humerus, arm.ulna, actor, .026 * moving);
   orientInModel(arm.hand, work.palm, work);
   arm.fingers.forEach((finger, index) => {
     if (!finger) return;
     finger.bone.quaternion.copy(finger.rest);
-    const restingCurl = walk?.curl[index] ?? 0;
+    const restingCurl = stance?.curl[index] ?? 0;
     const curl = lerp(priorMove?.curl?.[index] ?? restingCurl, move?.curl?.[index] ?? restingCurl, blend);
     if (curl) finger.bone.quaternion.multiply(work.turn.setFromAxisAngle(finger.hinge, curl));
   });
@@ -412,8 +416,8 @@ function refreshModelSpace(actor) {
 }
 
 function resetLegs(actor) {
-  if (!actor.walking) return;
-  actor.walking = false;
+  if (!actor.legsRetargeted) return;
+  actor.legsRetargeted = false;
   const hips = actor.joints.Hips;
   hips.bone.position.copy(actor.hipsRestPosition);
   hips.bone.quaternion.copy(hips.rest);
@@ -429,8 +433,33 @@ function softMin(a, b, width) {
   return Math.min(a, b) - overlap * overlap / (4 * width);
 }
 
+function plantLegs(actor, feet, hipY, sway, pitch, yaw, tilt) {
+  actor.legsRetargeted = true;
+  refreshModelSpace(actor);
+  const { work, joints } = actor;
+  const lift = hipY - actor.hipsCenter.y;
+  work.translation.set(sway, lift, -.009).applyQuaternion(actor.hipsModelToParent).divideScalar(actor.hipsParentScale);
+  joints.Hips.bone.position.copy(actor.hipsRestPosition).add(work.translation);
+  rotateJoint(joints.Hips, pitch, yaw, tilt, work);
+
+  for (const side of sides) {
+    const leg = actor.legs[side];
+    const foot = feet[side];
+    const sign = side === 'L' ? 1 : -1;
+    leg.thigh.quaternion.copy(leg.thighRest);
+    leg.shin.quaternion.copy(leg.shinRest);
+    work.wrist.set(foot.x, foot.height, foot.z);
+    work.pole.set(sign * .145, hipY - .31, .65);
+    bendLimb(leg.thigh, leg.shin, leg.foot, leg.upperLength, leg.lowerLength, actor);
+    work.euler.set(foot.pitch, foot.yaw ?? sign * .079, 0, 'YXZ');
+    work.turn.setFromEuler(work.euler).multiply(leg.footModelRest);
+    orientInModel(leg.foot, work.turn, work);
+  }
+
+  return lift;
+}
+
 export function walkCycle(actor, id, time) {
-  actor.walking = true;
   const profile = gait[id];
   const cycle = time / profile.period + profile.offset;
   const phase = cycle - Math.floor(cycle);
@@ -454,26 +483,7 @@ export function walkCycle(actor, id, time) {
     hipY = softMin(softMin(hipY, limit, .010), preferred, .010);
   }
 
-  refreshModelSpace(actor);
-  const { work, joints } = actor;
-  const lift = hipY - actor.hipsCenter.y;
-  work.translation.set(sway, lift, -.009).applyQuaternion(actor.hipsModelToParent).divideScalar(actor.hipsParentScale);
-  joints.Hips.bone.position.copy(actor.hipsRestPosition).add(work.translation);
-  rotateJoint(joints.Hips, .013, -.047 * twist, .029 * Math.sin(angle), work);
-
-  for (const side of sides) {
-    const leg = actor.legs[side];
-    const foot = feet[side];
-    const sign = side === 'L' ? 1 : -1;
-    leg.thigh.quaternion.copy(leg.thighRest);
-    leg.shin.quaternion.copy(leg.shinRest);
-    work.wrist.set(foot.x, foot.height, foot.z);
-    work.pole.set(sign * .145, hipY - .31, .65);
-    bendLimb(leg.thigh, leg.shin, leg.foot, leg.upperLength, leg.lowerLength, actor);
-    work.euler.set(foot.pitch, sign * .079, 0, 'YXZ');
-    work.turn.setFromEuler(work.euler).multiply(leg.footModelRest);
-    orientInModel(leg.foot, work.turn, work);
-  }
+  const lift = plantLegs(actor, feet, hipY, sway, .013, -.047 * twist, .029 * Math.sin(angle));
 
   // Walkers share the ground speed but each advances at their own cadence.
   const arm = (arm, sign) => {
@@ -491,6 +501,58 @@ export function walkCycle(actor, id, time) {
     };
   };
   return { profile, twist, L: arm(actor.arms.L, 1), R: arm(actor.arms.R, -1) };
+}
+
+const lobbyPostures = {
+  arif: { lean: .024, width: .117, stagger: .037, period: 5.5, offset: .65, balance: -.008 },
+  damar: { lean: -.024, width: .109, stagger: -.032, period: 6.4, offset: 2.65, balance: .004 },
+  bima: { lean: .013, width: .100, stagger: .024, period: 4.8, offset: 4.2, balance: .008 },
+};
+
+export function lobbyStand(actor, id, time) {
+  const profile = lobbyPostures[id];
+  const angle = time * 2 * Math.PI / profile.period + profile.offset;
+  const shift = Math.sin(angle);
+  const sway = profile.balance + .020 * shift;
+  const feet = {};
+  let hipY = .742;
+  for (const side of sides) {
+    const sign = side === 'L' ? 1 : -1;
+    const leg = actor.legs[side];
+    const foot = {
+      x: sign * profile.width,
+      height: leg.ankle.y,
+      z: sign * profile.stagger + .018,
+      pitch: 0,
+      yaw: sign * .11,
+    };
+    feet[side] = foot;
+    const reach = leg.upperLength + leg.lowerLength - .026;
+    const dx = foot.x - leg.thighCenter.x - sway;
+    const dz = foot.z - leg.thighCenter.z + .009;
+    const limit = foot.height + Math.sqrt(Math.max(0, reach ** 2 - dx ** 2 - dz ** 2))
+      - (leg.thighCenter.y - actor.hipsCenter.y);
+    hipY = softMin(hipY, limit, .006);
+  }
+  hipY -= .005 * shift ** 2;
+  const lift = plantLegs(actor, feet, hipY, sway, .007, .016 * Math.sin(angle - .4), -.044 * shift);
+
+  const arm = (rest, sign) => {
+    const grip = id === 'arif' && sign === 1;
+    const shoulder = .984 + lift;
+    const length = rest.humerus + rest.ulna;
+    const wrist = grip
+      ? [.273 + sway * .43, shoulder - length + .06, .039]
+      : [sign * .245 + sway * .55, shoulder - length + .048, id === 'damar' ? -.026 : .041];
+    return {
+      lift, wrist, grip,
+      pole: [sign * .311, shoulder - .234, -.175],
+      direction: grip ? [.025, -.996, .041] : [-sign * .055, -.994, .086],
+      roll: sign * (grip ? .79 : .68),
+      curl: grip ? [.76, .89, .89, .78, .52] : [.18, .24, .30, .36, .27],
+    };
+  };
+  return { profile, twist: -.21 * shift, L: arm(actor.arms.L, 1), R: arm(actor.arms.R, -1) };
 }
 
 const neutral = [0, 0, 0];
@@ -531,9 +593,9 @@ function hasGazeCue(shot) {
     Object.hasOwn(weights, 'lookLeft') || Object.hasOwn(weights, 'lookRight'));
 }
 
-function applyBody(actor, posture, pose, head, glanceYaw, time, seed, walk, priorPose, blend) {
+function applyBody(actor, posture, pose, head, glanceYaw, time, seed, stance, priorPose, blend) {
   const { work, joints } = actor;
-  if (!walk) refreshModelSpace(actor);
+  if (!stance) refreshModelSpace(actor);
   const breathing = Math.sin(time * 2 * Math.PI / 4.9 + seed * .29);
   const drift = Math.sin(time * 2 * Math.PI / 9 + seed * .41);
   const spine = priorPose ? blendAxes(priorPose.spine, pose.spine, blend) : pose.spine ?? neutral;
@@ -541,8 +603,8 @@ function applyBody(actor, posture, pose, head, glanceYaw, time, seed, walk, prio
   const headPose = priorPose ? blendAxes(priorPose.head, pose.head, blend) : pose.head ?? neutral;
   const chestLift = lerp(priorPose?.chestLift ?? 0, pose.chestLift ?? 0, blend);
   const shrug = lerp(priorPose?.shrug ?? 0, pose.shrug ?? 0, blend);
-  const lean = walk?.profile.lean ?? posture.lean;
-  const counterTurn = (walk?.twist ?? 0);
+  const lean = stance?.profile.lean ?? posture.lean;
+  const counterTurn = (stance?.twist ?? 0);
   rotateJoint(joints.Spine, spine[0] + lean + .008 * breathing, spine[1] + .024 * counterTurn, spine[2] + .007 * drift, work);
   joints.Chest.bone.position.copy(actor.chestRestPosition).addScaledVector(actor.chestLiftAxis, chestLift);
   rotateJoint(joints.Chest, chest[0] + .017 * breathing, chest[1] + .078 * counterTurn, chest[2] + posture.chestTilt - .004 * drift, work);
@@ -552,7 +614,7 @@ function applyBody(actor, posture, pose, head, glanceYaw, time, seed, walk, prio
   for (const side of sides) {
     const sign = side === 'L' ? 1 : -1;
     rotateJoint(joints['Shoulder_' + side], 0, .006 * breathing, sign * (.013 * breathing + shrug), work);
-    poseArm(actor.arms[side], pose[side], actor, walk?.[side], priorPose?.[side], blend);
+    poseArm(actor.arms[side], pose[side], actor, stance?.[side], priorPose?.[side], blend);
   }
 }
 
@@ -603,10 +665,12 @@ export function animateActor(actor, id, shot, time, voice, seed, scene = 'warkop
   weights.lookLeft = lookLeft;
   weights.lookRight = lookRight;
   actor.rig.set(weights);
-  const walk = scene === 'trotoar' ? walkCycle(actor, id, sceneTime) : null;
-  if (!walk) resetLegs(actor);
+  const stance = scene === 'trotoar' ? walkCycle(actor, id, sceneTime)
+    : scene === 'lobby_kantor' ? lobbyStand(actor, id, sceneTime)
+      : null;
+  if (!stance) resetLegs(actor);
   const headMotion = prior ? blendAxes(prior.head, head, blend) : head;
-  applyBody(actor, seatedPostures[id], pose, headMotion, glanceYaw, time, seed, walk, prior?.pose, blend);
+  applyBody(actor, seatedPostures[id], pose, headMotion, glanceYaw, time, seed, stance, prior?.pose, blend);
 
   const sarcastic = preset === 'Sarkas' ? envelope(phase, 0, .18, .81, 1) : 0;
   if (sarcastic) {

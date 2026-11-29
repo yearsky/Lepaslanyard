@@ -121,3 +121,27 @@ export function createSceneReflections(renderer) {
   generator.dispose();
   return reflections;
 }
+
+export function createLobbyReflection(renderer) {
+  if (!renderer.extensions.has('EXT_color_buffer_float')) return null;
+  const generator = new THREE.PMREMGenerator(renderer);
+  const reflection = reflectedStage(generator,0x62564c,[
+    [[-3.1,1.55,.2],[3.3,2.8],0xffc085,3.15],
+    [[.6,2.8,-.15],[1.8,2.4],0xfff0da,1.75],
+    [[2.7,1.05,1.8],[1.3,2.2],0xacb6c1,1.28],
+  ]);
+  generator.dispose();
+  return reflection;
+}
+
+export function createBeachReflection(renderer) {
+  if (!renderer.extensions.has('EXT_color_buffer_float')) return null;
+  const generator = new THREE.PMREMGenerator(renderer);
+  const reflection = reflectedStage(generator,0x826477,[
+    [[-1.1,.83,-3.5],[4.5,1.65],0xffb579,3.2],
+    [[.48,3.1,-.6],[3.2,2.6],0xf5b4b1,1.68],
+    [[2.2,1.05,3.1],[2.6,1.95],0x949eca,1.34],
+  ]);
+  generator.dispose();
+  return reflection;
+}

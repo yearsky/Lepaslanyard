@@ -2,8 +2,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/three/GLTFLoader.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 import { animateActor, prepareActor, WALK_PACE } from './actor-motion.mjs';
-import { cast, clamp, getCameraEffectStart } from './episode.mjs';
-import { applyCharacterLook, createSceneReflections, createSurfaceGrain } from './cinema-look.mjs';
+import { cast, clamp, getCameraEffectStart, getCameraTransitionDuration, PANTAI_REVEAL_HOLD, textFace } from './episode.mjs';
+import { applyCharacterLook, createBeachReflection, createLobbyReflection, createSceneReflections, createSurfaceGrain } from './cinema-look.mjs';
+import { createMinimarket, minimarketSeating, minimarketTable } from './minimarket.mjs';
+import { createOfficeLobby, lobbyCast } from './office-lobby.mjs';
+import { createOfficeFlashback, flashbackCamera } from './office-flashback.mjs';
+import { createBeachEnvironment } from './beach-environment.mjs';
+import { beachCast, createBeachCafe } from './beach-cafe.mjs';
 
 function random(seed) {
   return () => {
@@ -97,7 +102,8 @@ function table(scene) {
 
 function softContact(scene,texture,x,z,w,d,strength=.76){
   const shadow=component(scene,new THREE.PlaneGeometry(w,d),unlit(0x101115,{
-    alphaMap:texture,transparent:true,opacity:strength,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2
+    alphaMap:texture,transparent:true,opacity:strength,depthWrite:false,
+    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
   }),x,.005,z);
   shadow.rotation.x=-Math.PI/2;
   return shadow;
@@ -981,6 +987,41 @@ function createSidewalk(reflection) {
 }
 
 const smooth=t=>{const u=clamp(t);return u*u*(3-2*u);};
+const smoother=t=>t**3*(t*(6*t-15)+10);
+
+function blendCamera(from,to,progress){
+  const ease=smoother(progress);
+  const blend=(a,b)=>a+(b-a)*ease;
+  return {
+    name:to.name,
+    position:from.position.map((value,i)=>blend(value,to.position[i])),
+    target:from.target.map((value,i)=>blend(value,to.target[i])),
+    roll:blend(from.roll,to.roll),
+    fov:blend(from.fov,to.fov),
+    zoom:blend(from.zoom,to.zoom),
+  };
+}
+
+function revealBeach(from,to,elapsed,duration){
+  const retreatEnd=PANTAI_REVEAL_HOLD;
+  const retreat={...from,position:from.position.map((n,i)=>n+[.16,.055,.32][i]),fov:from.fov+3.2};
+  if(elapsed<=retreatEnd) return blendCamera(from,retreat,clamp(elapsed/retreatEnd));
+  if(elapsed>=duration) return to;
+
+  const progress=(elapsed-retreatEnd)/(duration-retreatEnd);
+  const frame=blendCamera(retreat,to,progress);
+  const orbit=smoother(progress);
+  // Orbit between the table and the light poles on the open side of the deck.
+  const centerX=.39, centerZ=-.15;
+  const x1=retreat.position[0]-centerX, z1=retreat.position[2]-centerZ;
+  const x2=to.position[0]-centerX, z2=to.position[2]-centerZ;
+  const start=Math.atan2(x1,z1), end=Math.atan2(x2,z2);
+  const angle=THREE.MathUtils.lerp(start,end,orbit);
+  const radius=THREE.MathUtils.lerp(Math.hypot(x1,z1),Math.hypot(x2,z2),orbit)-.08*Math.sin(Math.PI*orbit);
+  frame.position[0]=centerX+Math.sin(angle)*radius;
+  frame.position[2]=centerZ+Math.cos(angle)*radius;
+  return frame;
+}
 
 export async function createStage() {
   rnd=random(541);
@@ -996,7 +1037,7 @@ export async function createStage() {
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   const reflections=createSceneReflections(renderer);
   const surfaceGrain=createSurfaceGrain();
-  const camera=new THREE.PerspectiveCamera(30,9/16,.04,42);
+  const camera=new THREE.PerspectiveCamera(30,9/16,.15,65);
   const actors={};
   const modelRoots={};
   const reflectiveCharacterMaterials=[];
@@ -1045,6 +1086,7 @@ export async function createStage() {
   const hemi=new THREE.HemisphereLight();
   scene.add(hemi);
   const warm=key(scene,0xffd5ad,2.0,[-2.1,3.15,3.2]);
+  scene.add(warm.target);
   warm.castShadow=true;
   Object.assign(warm.shadow.camera,{left:-2.4,right:2.4,top:2.25,bottom:-2.25,near:.3,far:8.1});
   warm.shadow.camera.updateProjectionMatrix();
@@ -1091,12 +1133,90 @@ export async function createStage() {
     cam_damar:{p:[.23,1.57,1.96],target:[.01,1.381,-.24],fov:35},
     cam_wide:{p:[.438,1.36,3.86],target:[-.084,.842,-.13],fov:49.5},
   };
-  let isWalking;
-  function setEnvironment(walking){
-    if(walking===isWalking) return;
-    isWalking=walking;
-    warkop.visible=!walking;
+  const terraceArif=minimarketSeating.arif;
+  const terraceBima=minimarketSeating.bima;
+  const terraceDamar=minimarketSeating.damar;
+  const {x:terraceX,z:terraceZ}=minimarketTable;
+  const minimarketAngles={
+    cam_arif:{p:[terraceArif.x+.67,1.34,terraceArif.z+1.93],target:[terraceArif.x+.01,1.16,terraceArif.z+.025],fov:37},
+    cam_bima:{p:[terraceBima.x-.61,1.31,terraceBima.z+1.90],target:[terraceBima.x-.008,1.173,terraceBima.z+.035],fov:36},
+    cam_damar:{p:[terraceDamar.x-.09,1.34,terraceDamar.z+2.10],target:[terraceDamar.x+.007,1.175,terraceDamar.z+.045],fov:34},
+    cam_wide:{p:[terraceX+.06,1.35,terraceZ+3.22],target:[terraceX,.77,terraceZ-.42],fov:50},
+    cam_minimarket_wide:{p:[.06,3.46,11.6],target:[0,1.75,-.25],fov:85.5},
+  };
+  const lobbyAngles={
+    cam_arif:{p:[-.44,1.49,2.38],target:[-.65,1.27,.18],fov:37.5},
+    cam_bima:{p:[.82,1.53,2.25],target:[.66,1.34,.15],fov:37},
+    cam_damar:{p:[.16,1.51,2.23],target:[0,1.34,-.04],fov:35.5},
+    cam_wide:{p:[.69,1.64,4.18],target:[-.16,1.31,-.18],fov:60},
+    cam_flashback_office:flashbackCamera,
+  };
+  const beachAngles={
+    cam_arif:{p:[1.14,1.39,-1.88],target:[.64,1.19,.17],fov:37},
+    cam_bima:{p:[-1.05,1.34,-1.91],target:[-.63,1.195,.17],fov:36},
+    cam_damar:{p:[.072,1.37,-1.99],target:[0,1.19,.30],fov:34.5},
+    cam_wide:{p:[2.35,1.60,-3.72],target:[.034,.80,.14],fov:47.5},
+    cam_pantai_back:{p:[1.39,1.47,1.43],target:[.57,.95,-.60],fov:49.5},
+  };
+  const cameraPresets={warkop:angles,trotoar:sidewalkAngles,minimarket:minimarketAngles,lobby_kantor:lobbyAngles,pantai:beachAngles};
+  const actorPlacements={warkop:cast,trotoar:walkingPositions,minimarket:minimarketSeating,lobby_kantor:lobbyCast,pantai:beachCast};
+  let activeScene;
+  let minimarket;
+  let lobby;
+  let lobbyReflection;
+  let lobbyFootContacts;
+  let flashback;
+  let flashbackScene;
+  let beach;
+  let cafe;
+  let beachReflection;
+  function setEnvironment(name){
+    if(name===activeScene) return;
+    activeScene=name;
+    const walking=name==='trotoar';
+    const shopping=name==='minimarket';
+    const office=name==='lobby_kantor';
+    const coastal=name==='pantai';
+    if(shopping&&!minimarket){
+      minimarket=createMinimarket(reflections.trotoar);
+      scene.add(minimarket.root);
+      softContact(minimarket.root,contact,terraceX,terraceZ,.99,.99,.55);
+      for(const cfg of Object.values(minimarketSeating)){
+        softContact(minimarket.root,contact,cfg.x,cfg.z,.46,.46,.56);
+        for(const side of [-1,1]){
+          const x=side*.117,z=.353;
+          softContact(minimarket.root,contact,cfg.x+x*Math.cos(cfg.yaw)+z*Math.sin(cfg.yaw),
+            cfg.z+z*Math.cos(cfg.yaw)-x*Math.sin(cfg.yaw),.245,.282,.58);
+        }
+      }
+    }
+    if(office&&!lobby){
+      lobbyReflection=createLobbyReflection(renderer);
+      lobby=createOfficeLobby(lobbyReflection);
+      scene.add(lobby.root);
+      lobby.attachLaptopBag(modelRoots.arif);
+      lobbyFootContacts=Object.values(actors).map(actor=>footContacts(lobby.root,actor,contact));
+    }
+    if(coastal&&!beach){
+      beachReflection=createBeachReflection(renderer);
+      beach=createBeachEnvironment();
+      cafe=createBeachCafe(beachReflection);
+      scene.add(beach.root,cafe.root);
+      softContact(cafe.root,contact,0,-.27,1.55,.78,.54);
+      for(const {x,z,yaw} of Object.values(beachCast)){
+        softContact(cafe.root,contact,x,z,.46,.46,.58);
+        for(const foot of [-.117,.117]){
+          softContact(cafe.root,contact,x+foot*Math.cos(yaw)+.353*Math.sin(yaw),
+            z+.353*Math.cos(yaw)-foot*Math.sin(yaw),.245,.282,.59);
+        }
+      }
+    }
+    if(minimarket) minimarket.root.visible=shopping;
+    if(lobby) lobby.root.visible=office;
+    if(beach) beach.root.visible=cafe.root.visible=coastal;
+    warkop.visible=!walking&&!shopping&&!office&&!coastal;
     sidewalk.root.visible=walking;
+    camera.far=coastal?460:65;
     scene.background.setHex(walking?0x15283c:0x0d1722);
     scene.fog.color.setHex(walking?0x26384c:0x19202b);
     scene.fog.density=walking?.049:.066;
@@ -1105,34 +1225,85 @@ export async function createStage() {
     hemi.intensity=walking?.92:.87;
     warm.color.setHex(walking?0xffd5a8:0xffd2a1);
     warm.position.set(walking?-3.0:-2.1,walking?3.65:3.15,3.2);
+    warm.target.position.set(0,0,0);
     warm.intensity=walking?1.82:2.0;
     fill.color.setHex(walking?0xb4cde9:0xffe3ce);
     fill.intensity=walking?.58:.48;
     rimLight.color.setHex(walking?0x8cbbe2:0x94b7ea);
     rimLight.intensity=walking?1.62:1.25;
-    const reflection=walking?reflections.trotoar:reflections.warkop;
+    if(shopping){
+      scene.background.setHex(0x112033);
+      scene.fog.color.setHex(0x1d2c3d);
+      scene.fog.density=.029;
+      hemi.color.setHex(0xd0e2f4);
+      hemi.groundColor.setHex(0x84868b);
+      hemi.intensity=.90;
+      warm.color.setHex(0xedf4ff);
+      warm.position.set(terraceX-2.1,3.45,2.65);
+      warm.target.position.x=terraceX;
+      warm.intensity=1.72;
+      fill.color.setHex(0xffc78d);
+      fill.intensity=.55;
+      rimLight.color.setHex(0xe0edff);
+      rimLight.intensity=1.25;
+    }
+    if(office){
+      scene.background.setHex(0xb79a86);
+      scene.fog.color.setHex(0xbba899);
+      scene.fog.density=.010;
+      hemi.color.setHex(0xffebe1);
+      hemi.groundColor.setHex(0xa89890);
+      hemi.intensity=1.15;
+      warm.color.setHex(0xffc898);
+      warm.position.set(-3.4,3.1,1.85);
+      warm.intensity=2.16;
+      fill.color.setHex(0xe9efff);
+      fill.intensity=.61;
+      rimLight.color.setHex(0xffe4c9);
+      rimLight.intensity=.72;
+    }
+    if(coastal){
+      scene.background.setHex(0xce8d7e);
+      scene.fog.color.setHex(0xd19487);
+      scene.fog.density=.007;
+      hemi.color.setHex(0xffe2cd);
+      hemi.groundColor.setHex(0xa57d76);
+      hemi.intensity=1.16;
+      warm.color.setHex(0xffcc9b);
+      warm.position.set(-2.4,2.22,-3.45);
+      warm.intensity=1.96;
+      fill.color.setHex(0xf4c9d6);
+      fill.intensity=.53;
+      rimLight.color.setHex(0xbec9ff);
+      rimLight.intensity=.79;
+    }
+    const reflection=coastal?beachReflection:office?lobbyReflection:walking||shopping?reflections.trotoar:reflections.warkop;
     for(const material of reflectiveCharacterMaterials){
       if(Boolean(material.envMap)!==Boolean(reflection)) material.needsUpdate=true;
       material.envMap=reflection;
     }
+    const positions=Object.hasOwn(actorPlacements,name)?actorPlacements[name]:cast;
     for(const [id,model] of Object.entries(modelRoots)){
-      const {x,z,yaw}=walking?walkingPositions[id]:cast[id];
+      const {x,z,yaw}=positions[id];
       model.position.set(x,0,z);
       model.rotation.y=yaw;
     }
   }
 
-  function cameraFrame(shot,shotTime,time,sceneTime,walking,selectedCamera,pushIn){
-    const cameraName=selectedCamera||shot?.camera||'cam_wide';
-    const angle=(walking?sidewalkAngles:angles)[cameraName];
+  function cameraFrame(shot,shotTime,time,sceneTime,sceneName,selectedCamera,pushIn){
+    const walking=sceneName==='trotoar';
+    const requested=selectedCamera||shot?.camera||'cam_wide';
+    const presets=Object.hasOwn(cameraPresets,sceneName)?cameraPresets[sceneName]:angles;
+    const cameraName=Object.hasOwn(presets,requested)?requested:'cam_wide';
+    const angle=presets[cameraName];
     const elapsed=shot?shotTime-shot.start:0;
     const duration=shot?shot.end-shot.start:1;
     const effect=(selectedCamera&&selectedCamera!==shot?.camera)?'none':shot?.cameraEffect??'none';
     const start=shot?getCameraEffectStart(shot):0;
-    const slow=effect==='slow_push' || (effect==='none'&&cameraName==='cam_wide'&&pushIn&&shot?.cameraEffect===undefined);
+    const wide=cameraName==='cam_wide'||cameraName==='cam_minimarket_wide';
+    const slow=effect==='slow_push' || (effect==='none'&&wide&&pushIn&&shot?.cameraEffect===undefined);
     const punch=effect==='punch_zoom'?smooth((elapsed-start)/.13):0;
     const shake=effect==='micro_shake'&&elapsed>=start?clamp(1-(elapsed-start)/.3)**1.3:0;
-    const wide=cameraName==='cam_wide';
     const push=slow&&(!wide||pushIn!==false)?smooth((elapsed-start)/Math.max(.001,duration-start))*(wide?.044:.087):0;
     const tracking=walking?.023*Math.sin(TAU*sceneTime*.43):0;
     const side=.004*Math.sin(time*1.30)+shake*.017*Math.sin((elapsed-start)*79)+tracking;
@@ -1143,6 +1314,7 @@ export async function createStage() {
     const explain=actorGesture==='tired_explain';
     const handRoom=quotes?-.046:explain?-.065:0;
     return {
+      name:cameraName,
       position:[angle.p[0]+side,angle.p[1]+rise,angle.p[2]],
       target:[angle.target[0]+side*.30+handRoom,angle.target[1]+rise*.29+punch*.048,angle.target[2]],
       roll:shake*.012*Math.sin((elapsed-start)*68),
@@ -1151,24 +1323,38 @@ export async function createStage() {
     };
   }
 
+  function renderFlashback(shot,time,voice){
+    if(!flashback){
+      flashback=createOfficeFlashback(reflections.trotoar);
+      flashbackScene=new THREE.Scene();
+      flashbackScene.background=new THREE.Color(0x65727d);
+      flashbackScene.add(flashback.root);
+    }
+    const elapsed=shot?time-shot.start:0;
+    const effectAt=shot?.camera==='cam_flashback_office'?getCameraEffectStart(shot):.4;
+    flashback.update({elapsed,effectAt,speechTime:elapsed,duration:shot?shot.end-shot.start:undefined,
+      voice:voice??(shot?.text.trim()?textFace(shot,elapsed):null),text:shot?.text??''});
+    renderer.render(flashbackScene,camera);
+  }
+
   function draw({shot,previousShot,time,voice,selectedCamera,pushIn,scene:sceneName='warkop',sceneTime=time}){
-    const walking=sceneName==='trotoar';
-    setEnvironment(walking);
-    const frame=cameraFrame(shot,time,time,sceneTime,walking,selectedCamera,pushIn);
-    if(!selectedCamera&&shot?.cameraEffect==='pull_back'&&previousShot){
+    setEnvironment(sceneName);
+    let frame=cameraFrame(shot,time,time,sceneTime,sceneName,selectedCamera,pushIn);
+    const establishing=sceneName==='minimarket'&&shot?.cameraEffect==='establishing_zoom';
+    const coastalReveal=sceneName==='pantai'&&shot?.cameraEffect==='pantai_reveal';
+    if(!selectedCamera&&(coastalReveal||establishing||(shot?.cameraEffect==='pull_back'&&previousShot))){
       const start=shot.start+getCameraEffectStart(shot);
-      const duration=shot.transitionDuration??Math.min(1.28,shot.end-start);
+      const duration=getCameraTransitionDuration(shot);
       const progress=clamp((time-start)/duration);
-      if(progress<1){
-        // Keep the terminal lens settings of the prior shot while the ambient drift continues.
-        const previous=cameraFrame(previousShot,previousShot.end,time,sceneTime,walking,'',pushIn);
-        const ease=progress**3*(progress*(6*progress-15)+10);
-        const blend=(a,b)=>a+(b-a)*ease;
-        frame.position=previous.position.map((value,i)=>blend(value,frame.position[i]));
-        frame.target=previous.target.map((value,i)=>blend(value,frame.target[i]));
-        frame.roll=blend(previous.roll,frame.roll);
-        frame.fov=blend(previous.fov,frame.fov);
-        frame.zoom=blend(previous.zoom,frame.zoom);
+      if(coastalReveal&&progress<1){
+        const from=cameraFrame(shot,start,start,sceneTime+start-time,sceneName,'cam_pantai_back',pushIn);
+        frame=revealBeach(from,frame,time-start,duration);
+      }else if(progress<1){
+        const from=establishing
+          ?cameraFrame(shot,start,start,sceneTime+start-time,sceneName,'cam_minimarket_wide',pushIn)
+          :cameraFrame(previousShot,previousShot.end,time,sceneTime,sceneName,'',pushIn);
+        // Different rooms don't share a camera path. A transition across rooms cuts at the boundary.
+        if((from.name==='cam_flashback_office')===(frame.name==='cam_flashback_office')) frame=blendCamera(from,frame,progress);
       }
     }
     camera.position.set(...frame.position);
@@ -1177,13 +1363,23 @@ export async function createStage() {
     camera.fov=frame.fov;
     camera.zoom=frame.zoom;
     camera.updateProjectionMatrix();
+    if(frame.name==='cam_flashback_office'){
+      renderFlashback(shot,time,voice);
+      return frame.name;
+    }
     for(const [i,id] of Object.keys(cast).entries()) animateActor(actors[id],id,shot,time,voice,87+i*114,sceneName,sceneTime,previousShot);
-    if(walking) {
+    if(sceneName==='trotoar') {
       for(const update of updateFootContacts) update();
       sidewalk.update(sceneTime);
+    }else if(sceneName==='minimarket') minimarket.update(sceneTime);
+    else if(sceneName==='pantai') beach.update(sceneTime);
+    else if(sceneName==='lobby_kantor'){
+      for(const update of lobbyFootContacts) update();
+      lobby.update(sceneTime);
     }
     else animateStreet(time);
     renderer.render(scene,camera);
+    return frame.name;
   }
   return {canvas:renderer.domElement,size:(w,h)=>renderer.setSize(w,h,false),draw,setBackdrop};
 }
