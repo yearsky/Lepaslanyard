@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 
 export const beachCast = {
-  arif:{x:.63,z:.17,yaw:Math.PI-.24},
-  damar:{x:0,z:.30,yaw:Math.PI},
-  bima:{x:-.63,z:.17,yaw:Math.PI+.24},
+  arif:{x:.61,z:.19,yaw:Math.PI+.39},
+  damar:{x:0,z:.48,yaw:Math.PI},
+  bima:{x:-.61,z:.19,yaw:Math.PI-.39},
 };
+
+export const beachTable = {x:0,z:-.24,radius:.55};
+export const beachUmbrella = {x:-1.32,z:.42,radius:1.03,topY:2.49,hemY:2.02};
 
 const tableY = .72;
 const cube = new THREE.BoxGeometry(1,1,1);
@@ -61,15 +64,15 @@ function texture(width,height,paint){
   return result;
 }
 
-function woodGrain(){
+function woodGrain(pale=false){
   let seed=201912;
   const noise=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
   return texture(768,128,(ctx,width,height)=>{
     const base=ctx.createLinearGradient(0,0,0,height);
-    base.addColorStop(0,'#74503b');
-    base.addColorStop(.29,'#b08255');
-    base.addColorStop(.63,'#a6744d');
-    base.addColorStop(1,'#865a42');
+    base.addColorStop(0,pale?'#bf925a':'#74503b');
+    base.addColorStop(.29,pale?'#e0b476':'#b08255');
+    base.addColorStop(.63,pale?'#d6a669':'#a6744d');
+    base.addColorStop(1,pale?'#c99761':'#865a42');
     ctx.fillStyle=base;
     ctx.fillRect(0,0,width,height);
     for(let i=0;i<740;i++){
@@ -163,21 +166,105 @@ function chair(root,position,wood,wicker){
   box(seat,wicker,.315,.13,.023,0,.728,-.226);
 }
 
-function table(root,wood,top){
-  for(let i=0;i<5;i++) box(root,top,1.73,.047,.120,0,tableY-.0235,-.55+i*.125);
-  for(const x of [-.775,.775]){
-    for(const z of [-.53,-.092]){
-      beam(root,wood,[x,tableY-.056,z],[x*1.052,.018,z+.009],.064);
-    }
-    box(root,wood,.055,.071,.48,x,tableY-.080,-.306);
+function table(root,wood,top,wicker){
+  const {x,z,radius}=beachTable;
+  const stand=group(root,x,0,z);
+  stand.name='Meja bundar';
+  const profile=[
+    [0,.014],[.211,.014],[.247,.026],[.249,.042],[.226,.057],
+    [.178,.077],[.130,.114],[.107,.151],[.083,.209],[.075,.270],
+    [.076,.401],[.092,.501],[.121,.589],[.173,.638],[.224,.650],[0,.650],
+  ].map(([r,y])=>new THREE.Vector2(r,y));
+  mesh(stand,new THREE.LatheGeometry(profile,52),wood).name='Kaki meja';
+  const collar=matte(0x886137,.43,{metalness:.32});
+  column(stand,collar,.088,.088,.012,0,.213,0,48);
+  column(stand,collar,.106,.101,.014,0,.556,0,48);
+  column(stand,top,radius-.005,radius-.012,.073,0,tableY-.0365,0,64).name='Permukaan meja';
+
+  const weave=wicker.map.clone();
+  weave.wrapS=THREE.RepeatWrapping;
+  weave.repeat.x=7;
+  weave.needsUpdate=true;
+  const rim=matte(0xe6c394,.86,{map:weave});
+  mesh(stand,new THREE.CylinderGeometry(radius,radius-.002,.045,64,1,true),rim,0,tableY-.035,0).name='Bibir rotan';
+  const edging=matte(0xc6925c,.61);
+  for(const y of [tableY-.058,tableY-.013]){
+    const trim=mesh(stand,new THREE.TorusGeometry(radius-.0042,.0042,6,64),edging,0,y,0);
+    trim.rotation.x=-Math.PI/2;
   }
-  for(const z of [-.53,-.103]) box(root,wood,1.58,.069,.045,0,tableY-.078,z);
+}
+
+function umbrella(root,wood){
+  const {x,z,radius,topY,hemY}=beachUmbrella;
+  const shade=group(root,x,0,z);
+  shade.name='Payung kanvas';
+  column(shade,matte(0x876655,.86),.136,.152,.081,0,.041,0,20);
+  column(shade,wood,.024,.032,topY-.133,0,(topY-.133)*.5+.076,0,18).name='Tiang payung';
+  const hardware=matte(0x806b58,.57,{metalness:.20});
+  column(shade,hardware,.043,.038,.035,0,topY-.345,0,14);
+  oval(shade,wood,0,topY+.003,0,.034,.033,.034);
+
+  const panels=8, sweep=Math.PI*2/panels, slices=9, rings=10;
+  const shell=new THREE.BufferGeometry();
+  const cloth=[
+    matte(0xf0ddbc,.88,{side:THREE.DoubleSide}),
+    matte(0xbc624b,.85,{side:THREE.DoubleSide}),
+  ];
+  const edge=[
+    matte(0xd7c2a1,.90,{side:THREE.DoubleSide}),
+    matte(0x985043,.90,{side:THREE.DoubleSide}),
+  ];
+  const fabricPositions=[],fabricIndices=[],hemPositions=[],hemIndices=[];
+  const ribbon=new THREE.BufferGeometry();
+  const point=(panel,across,radial)=>{
+    const bearing=(panel+across)*sweep;
+    const distance=radius*radial*Math.cos(sweep*.5)/Math.cos((across-.5)*sweep);
+    const fold=.029*Math.sin(across*Math.PI)-.009*Math.sin(across*Math.PI*3);
+    const height=topY-(topY-hemY)*radial**1.64-fold*radial**1.38;
+    return [distance*Math.cos(bearing),height,distance*Math.sin(bearing)];
+  };
+  for(let panel=0;panel<panels;panel++){
+    const surfaceStart=fabricIndices.length,bandStart=hemIndices.length;
+    const firstVertex=fabricPositions.length/3,firstHem=hemPositions.length/3;
+    for(let ring=0;ring<=rings;ring++){
+      for(let slice=0;slice<=slices;slice++){
+        fabricPositions.push(...point(panel,slice/slices,.019+.981*ring/rings));
+      }
+    }
+    for(let ring=0;ring<rings;ring++){
+      for(let slice=0;slice<slices;slice++){
+        const a=firstVertex+ring*(slices+1)+slice;
+        const b=a+slices+1;
+        fabricIndices.push(a,b,a+1,a+1,b,b+1);
+      }
+    }
+    for(let slice=0;slice<=slices;slice++){
+      const [hx,hy,hz]=point(panel,slice/slices,1);
+      hemPositions.push(hx,hy+.002,hz,hx*.997,hy-.027,hz*.997);
+      if(slice){
+        const i=firstHem+(slice-1)*2;
+        hemIndices.push(i,i+1,i+2,i+1,i+3,i+2);
+      }
+    }
+    shell.addGroup(surfaceStart,fabricIndices.length-surfaceStart,panel%2);
+    ribbon.addGroup(bandStart,hemIndices.length-bandStart,panel%2);
+    const rib=point(panel,0,.96);
+    beam(shade,hardware,[0,topY-.245,0],[rib[0],rib[1]-.018,rib[2]],.012);
+  }
+  shell.setAttribute('position',new THREE.Float32BufferAttribute(fabricPositions,3));
+  shell.setIndex(fabricIndices);
+  shell.computeVertexNormals();
+  mesh(shade,shell,cloth).name='Atap kanvas';
+  ribbon.setAttribute('position',new THREE.Float32BufferAttribute(hemPositions,3));
+  ribbon.setIndex(hemIndices);
+  ribbon.computeVertexNormals();
+  mesh(shade,ribbon,edge).name='Kelim payung';
 }
 
 function laptop(root,reflection){
-  const laptop=group(root,.59,tableY,-.321);
+  const laptop=group(root,.325,tableY,-.258);
   laptop.name='Laptop Arif';
-  laptop.rotation.y=.06;
+  laptop.rotation.y=.28;
   const shell=matte(0x373a40,.40,{metalness:.45,envMap:reflection,envMapIntensity:.42});
   const rim=matte(0x141a22,.46);
   const back=matte(0x4a4e57,.51,{metalness:.29});
@@ -230,7 +317,7 @@ function laptop(root,reflection){
 }
 
 function coconut(root){
-  const fruit=group(root,.238,tableY,-.282);
+  const fruit=group(root,-.018,tableY,-.434);
   fruit.name='Kelapa muda';
   fruit.rotation.y=.50;
   const shell=matte(0x9c9a59,.77);
@@ -332,16 +419,17 @@ export function createBeachCafe(reflection){
   const grain=woodGrain();
   const deckWood=matte(0xe4bf96,.69,{map:grain});
   const furniture=matte(0x9e7351,.67,{map:grain});
-  const top=matte(0xe8be8e,.54,{map:grain,envMap:reflection,envMapIntensity:.24});
+  const top=matte(0xffe0ad,.53,{map:woodGrain(true),envMap:reflection,envMapIntensity:.24});
   const wicker=matte(0xcfb591,.84,{map:wickerTexture()});
   deck(root,deckWood);
   rail(root,furniture);
-  table(root,furniture,top);
+  table(root,furniture,top,wicker);
+  umbrella(root,furniture);
   for(const position of Object.values(beachCast)) chair(root,position,furniture,wicker);
   laptop(root,reflection);
   coconut(root);
-  icedDrink(root,-.146,-.197,0x9c603c,reflection,false);
-  icedDrink(root,-.554,-.414,0xad854a,reflection,true);
+  icedDrink(root,-.161,.016,0x9c603c,reflection,false);
+  icedDrink(root,-.335,-.344,0xad854a,reflection,true);
   stringLights(root,furniture);
   return {root};
 }

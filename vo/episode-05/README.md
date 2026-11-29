@@ -5,7 +5,7 @@ awal shot sesuai nama berikut.
 
 | Nama file | Suara ElevenLabs | Durasi slot |
 | --- | --- | --- |
-| `01-arif.mp3` | Bangnik - Indonesia | 5,3 detik |
+| `01-arif.mp3` | Bangnik - Indonesia | 5,4 detik |
 | `02-bima.mp3` | Aldo | 2,3 detik |
 | `03-arif.mp3` | Bangnik - Indonesia | 4,4 detik |
 | `05-damar.mp3` | Baron | 7,2 detik |
