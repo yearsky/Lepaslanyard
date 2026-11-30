@@ -1,6 +1,6 @@
 # Studio Produksi Video Vertikal 9:16 · @lepaslanyard
 
-Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, dan Damar. Paket ini mencakup tiga GLB ber-armature dengan pose dasar duduk, rig jari, dan 19 kontrol wajah asli. Pilot **Kita tuh keluarga** terbuka otomatis dengan sebelas shot dalam 46,82 detik. **Episode 02 — Trotoar** membuka **Revisi dikit** dalam 53,6 detik. **Episode 03 — Minimarket** membuka **Izin sakit hari Senin** dalam 54,3 detik. **Episode 04 — Lobby Kantor** membuka **Pulang tenggo kayak maling** dalam 52,8 detik. **Episode 05 — Pantai** membuka **Cuti tapi buka laptop** dalam 42,8 detik. **Episode 06 — Trotoar Malam** membuka **Chat WA cuma 'Halo Mas'** dalam 41 detik.
+Studio browser offline untuk membuat episode sitkom vertikal dengan Arif, Bima, dan Damar. Paket ini mencakup tiga GLB ber-armature dengan pose dasar duduk, rig jari, dan 19 kontrol wajah asli. Pilot **Kita tuh keluarga** terbuka otomatis dengan sebelas shot dalam 46,82 detik. **Episode 02 — Trotoar** membuka **Revisi dikit** dalam 53,6 detik. **Episode 03 — Minimarket** membuka **Izin sakit hari Senin** dalam 54,3 detik. **Episode 04 — Lobby Kantor** membuka **Pulang tenggo kayak maling** dalam 52,8 detik. **Episode 05 — Pantai** membuka **Cuti tapi buka laptop** dalam 42,8 detik. **Episode 06 — Trotoar Malam** membuka **Chat WA cuma 'Halo Mas'** dalam 48,4 detik.
 
 ## Jalankan studio
 
