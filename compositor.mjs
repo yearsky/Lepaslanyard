@@ -339,12 +339,96 @@ function drawOverthinkingDim(ctx,dim,elapsed,w,h){
   ctx.restore();
 }
 
+const rupiahDigits=new Intl.NumberFormat('id-ID');
+
+function rupiah(amount){
+  return (amount<0?'− ':'')+'Rp '+rupiahDigits.format(Math.abs(amount));
+}
+
+function drawBankText(ctx,text,x,y,maxWidth,weight,size,color){
+  ctx.font=weight+' '+size+'px system-ui, sans-serif';
+  const width=ctx.measureText(text).width;
+  if(width>maxWidth) ctx.font=weight+' '+(size*maxWidth/width)+'px system-ui, sans-serif';
+  ctx.fillStyle=color;
+  ctx.fillText(text,x,y);
+}
+
+function drawBankTracker(ctx,tracker,elapsed,w,h){
+  // Cross decimal cues such as 13.00 - 8.20 on their exact export frame.
+  const cueTime=elapsed+1e-7;
+  const final=cueTime>=tracker.finalAt;
+  const posted=tracker.transactions.filter(item=>item.at<=cueTime);
+  const balance=posted.reduce((remaining,item)=>remaining-item.amount,tracker.initialBalance);
+  const rows=posted.slice(final?-1:-3);
+  const current=posted.at(-1);
+  const accent=final||balance<0?'#ff818c':current?'#eef5fb':'#8feab3';
+  const impulse=final?1-smoothChat((elapsed-tracker.finalAt)/.3):current?1-smoothChat((elapsed-current.at)/.23):0;
+  const rowHeight=44;
+  const noteHeight=final?56:0;
+  const width=572, height=180+noteHeight+rowHeight*rows.length+18;
+  const unit=w/WIDTH;
+
+  ctx.save();
+  ctx.translate(w*(safe.left+.012),h*.119);
+  ctx.scale(unit,unit);
+  ctx.textAlign='left';
+  ctx.textBaseline='alphabetic';
+  ctx.shadowColor='#02090dcc';
+  ctx.shadowBlur=22*unit;
+  ctx.shadowOffsetY=10*unit;
+  fillRound(ctx,0,0,width,height,24,'#4b6271');
+  ctx.shadowColor='transparent';
+  const card=ctx.createLinearGradient(0,0,0,height);
+  card.addColorStop(0,'#192c3a');
+  card.addColorStop(1,'#101c27');
+  fillRound(ctx,1,1,width-2,height-2,23,card);
+
+  fillRound(ctx,24,24,37,27,6,'#3e5c6b');
+  ctx.fillStyle='#c4d9e6';
+  ctx.fillRect(29,32,27,3);
+  ctx.fillRect(29,42,10,3);
+  drawBankText(ctx,'Rekening Gaji',74,48,285,740,31,'#e2edf4');
+  ctx.textAlign='right';
+  drawBankText(ctx,final?tracker.endLabel:tracker.startLabel,width-26,46,173,680,29,'#c1d0dc');
+  ctx.textAlign='left';
+  ctx.fillStyle='#405764';
+  ctx.fillRect(24,66,width-48,1);
+
+  const balanceLabel=final?'Sisa Saldo':current?'Saldo':'Gaji Masuk';
+  drawBankText(ctx,balanceLabel,25,107,width-50,660,28,current?'#aec0ce':accent);
+  if(impulse>0) fillRound(ctx,16,115,width-32,54,10,'rgba(235,104,122,'+(.13*impulse)+')');
+  drawBankText(ctx,rupiah(balance),24,165,width-48,800,65,accent);
+
+  if(final){
+    fillRound(ctx,24,182,width-48,43,10,'#392b38');
+    drawBankText(ctx,tracker.finalNote,34,213,width-68,690,30,'#ffd0d2');
+  }
+  for(const [index,item] of rows.entries()){
+    const y=180+noteHeight+index*rowHeight;
+    const appear=smoothChat((elapsed-item.at)/.18);
+    ctx.save();
+    ctx.globalAlpha*=.68+.32*appear;
+    ctx.translate(0,4*(1-appear));
+    ctx.fillStyle='#334957';
+    ctx.fillRect(24,y,width-48,1);
+    const debit=rupiah(-item.amount);
+    ctx.textAlign='right';
+    drawBankText(ctx,debit,width-24,y+32,200,700,30,'#ffa0a8');
+    const labelWidth=width-66-ctx.measureText(debit).width;
+    ctx.textAlign='left';
+    drawBankText(ctx,item.label,24,y+32,labelWidth,580,30,'#e4edf3');
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 export function compose(ctx, stageCanvas, shot, time, subtitles, camera, scene) {
   const {width:w,height:h}=ctx.canvas;
   if(camera==='cam_flashback_office') drawFlashback(ctx,stageCanvas,w,h);
   else ctx.drawImage(stageCanvas,0,0,w,h);
   const elapsed=shot?time-shot.start:0;
   if(shot?.overthinkingDim) drawOverthinkingDim(ctx,shot.overthinkingDim,elapsed,w,h);
+  if(shot?.bankTracker) drawBankTracker(ctx,shot.bankTracker,elapsed,w,h);
   if(shot?.phoneChat) drawPhoneChat(ctx,shot.phoneChat,elapsed,w,h,scene==='trotoar_malam');
   if(!subtitles||!shot?.text.trim()) return;
   const caption=captionAt(shot,elapsed);

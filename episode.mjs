@@ -17,8 +17,8 @@ export const presets = {
 };
 export const motions = ['still','tired_shake','eager_nod','sarcastic_tilt','deadpan_turn'];
 export const gestures = ['idle','tired_explain','sarcastic_quotes','deadpan_chill','eager_lean','shock_freeze','laugh_chuckle','small_chuckle','phone_parno','stop_facepalm'];
-export const sfxNames = ['none','vine_boom','record_scratch','ding','pop_accent','question_boing','outro_chime','laugh_chuckle','chakszzz','soft_chuckle','wa_ting'];
-export const cameraEffects = ['none','slow_push','punch_zoom','micro_shake','pull_back','establishing_zoom','pantai_reveal'];
+export const sfxNames = ['none','vine_boom','record_scratch','ding','pop_accent','question_boing','outro_chime','laugh_chuckle','chakszzz','soft_chuckle','wa_ting','sad_chord','cash_drain'];
+export const cameraEffects = ['none','slow_push','punch_zoom','micro_shake','pull_back','establishing_zoom','pantai_reveal','sad_spotlight'];
 const transitionDefaults = {pull_back:1.28, establishing_zoom:3.4, pantai_reveal:4};
 export const PANTAI_REVEAL_HOLD = 1.8;
 export const PHONE_CHAT_DURATION = 3.8;
@@ -37,6 +37,28 @@ export const getSfxStart = shot => shot.sfxAt ?? getCameraEffectStart(shot);
 
 export const clamp = (n, a=0, b=1) => Math.max(a,Math.min(b,n));
 
+function validateBankTracker(tracker,duration,check) {
+  const label=(value,length)=>typeof value==='string'&&value.trim()&&value.length<=length&&!/[\r\n]/.test(value);
+  check(tracker&&typeof tracker==='object'&&!Array.isArray(tracker)&&
+    Number.isSafeInteger(tracker.initialBalance)&&tracker.initialBalance>0,
+    'bankTracker perlu initialBalance dalam rupiah bulat.');
+  check(label(tracker.startLabel,16)&&label(tracker.endLabel,16)&&label(tracker.finalNote,60),
+    'bankTracker perlu startLabel, endLabel, dan finalNote singkat.');
+  check(Number.isFinite(tracker.finalAt)&&tracker.finalAt>0&&tracker.finalAt<duration&&
+    Array.isArray(tracker.transactions)&&tracker.transactions.length>0,
+    'bankTracker perlu transaksi dan waktu finalAt di dalam shot.');
+  let previous=0;
+  let remaining=tracker.initialBalance;
+  for(const transaction of tracker.transactions){
+    check(transaction&&label(transaction.label,46)&&Number.isSafeInteger(transaction.amount)&&transaction.amount>0&&
+      Number.isFinite(transaction.at)&&transaction.at>previous&&transaction.at<=tracker.finalAt,
+      'Transaksi bankTracker perlu label, jumlah rupiah positif, dan waktu at berurutan sebelum atau saat finalAt.');
+    remaining-=transaction.amount;
+    check(Number.isSafeInteger(remaining),'Saldo bankTracker terlalu besar untuk dihitung secara tepat.');
+    previous=transaction.at;
+  }
+}
+
 export function validateEpisode(input) {
   const invalid = reason => { throw new Error(reason); };
   if (!input || typeof input !== 'object' || typeof input.title !== 'string' || !input.title.trim()) {
@@ -45,6 +67,7 @@ export function validateEpisode(input) {
   if (input.scene!==undefined && (typeof input.scene!=='string' || !Object.hasOwn(sceneNames,input.scene))) {
     invalid('Scene harus warkop, trotoar, minimarket, lobby_kantor, pantai, atau trotoar_malam.');
   }
+  if(input.wardrobe!==undefined&&input.wardrobe!=='casual_friday') invalid('Wardrobe harus casual_friday.');
   if (!Number.isFinite(input.duration) || input.duration <= 0 || input.duration > 600) {
     invalid('Duration harus lebih dari 0 dan maksimal 600 detik.');
   }
@@ -75,6 +98,8 @@ export function validateEpisode(input) {
       'establishing_zoom perlu scene minimarket.');
     check(s.cameraEffect!=='pantai_reveal'||(input.scene==='pantai'&&!cameraScene),
       'pantai_reveal perlu scene pantai dan kamera tujuan biasa.');
+    check(s.cameraEffect!=='sad_spotlight'||((input.scene??'warkop')==='warkop'&&s.camera==='cam_arif'&&s.speaker==='arif'),
+      'sad_spotlight perlu shot Arif dengan cam_arif di Warkop.');
     check(s.sfx === undefined || sfxNames.includes(s.sfx), 'sfx tidak dikenal.');
     check(s.bgmMute === undefined || typeof s.bgmMute==='boolean', 'bgmMute harus true atau false.');
     for (const field of ['effectAt','sfxAt']) {
@@ -128,6 +153,7 @@ export function validateEpisode(input) {
           'Indikator mengetik phoneChat harus mulai dan selesai saat kartu chat tampil.');
       }
     }
+    if(s.bankTracker!==undefined) validateBankTracker(s.bankTracker,s.end-s.start,check);
     if(s.overthinkingDim!==undefined){
       const dim=s.overthinkingDim;
       check(dim && Number.isFinite(dim.at) && dim.at>=0 && Number.isFinite(dim.duration) &&

@@ -1,0 +1,140 @@
+import * as THREE from 'three';
+
+function drizzle(uniforms) {
+  const count=480;
+  const positions=[],uv=[],detail=[],triangles=[];
+  let seed=3187;
+  const random=()=>{
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296;
+  };
+  for(let i=0;i<count;i++){
+    const x=-3.34+7.18*random(), z=-1.10-4.46*random();
+    const drop=[random(),.42+.41*random(),.029+.108*random(),.35+.65*random()];
+    const corner=i*4;
+    positions.push(x,0,z,x,0,z,x,0,z,x,0,z);
+    uv.push(0,0,1,0,1,1,0,1);
+    for(let j=0;j<4;j++) detail.push(...drop);
+    triangles.push(corner,corner+1,corner+2,corner,corner+2,corner+3);
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geometry.setAttribute('drop',new THREE.Float32BufferAttribute(detail,4));
+  geometry.setIndex(triangles);
+  const material=new THREE.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,toneMapped:false,
+    vertexShader:`
+      uniform float effectTime;
+      attribute vec4 drop;
+      varying vec2 rainUV;
+      varying float glint;
+      void main(){
+        float fall=fract(drop.x+effectTime*drop.y);
+        vec3 p=position;
+        p.y=3.09-fall*3.15+uv.y*drop.z;
+        p.x+=.26*fall-uv.y*drop.z*.20+(uv.x-.5)*(.004+.006*drop.w);
+        rainUV=uv;
+        glint=drop.w*smoothstep(0.,.085,fall)*(1.-smoothstep(.91,1.,fall));
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`
+      uniform float mood;
+      varying vec2 rainUV;
+      varying float glint;
+      void main(){
+        float glimmer=(1.-rainUV.y)*smoothstep(0.,.17,rainUV.y);
+        float softEdge=smoothstep(0.,.22,rainUV.x)*(1.-smoothstep(.78,1.,rainUV.x));
+        gl_FragColor=vec4(.22,.45,.75,mood*.44*glint*glimmer*softEdge);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const rain=new THREE.Mesh(geometry,material);
+  rain.name='Rintik Hujan Sorot Sendu';
+  rain.frustumCulled=false;
+  return rain;
+}
+
+function mist(uniforms) {
+  const material=new THREE.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,toneMapped:false,
+    vertexShader:`
+      varying vec2 hazeUV;
+      void main(){
+        hazeUV=uv;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      uniform float effectTime;
+      uniform float mood;
+      varying vec2 hazeUV;
+      void main(){
+        vec2 p=hazeUV;
+        p.x+=.060*sin(effectTime*.29+p.y*3.);
+        float haze=1.-smoothstep(.10,.50,distance(p,vec2(.39,.47)));
+        haze+=.56*(1.-smoothstep(.03,.48,distance(p,vec2(.79,.35))));
+        float edge=smoothstep(0.,.15,hazeUV.x)*(1.-smoothstep(.85,1.,hazeUV.x));
+        edge*=smoothstep(0.,.12,p.y)*(1.-smoothstep(.83,1.,p.y));
+        gl_FragColor=vec4(.075,.16,.36,mood*.17*haze*edge);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const haze=new THREE.Mesh(new THREE.PlaneGeometry(7.2,3.72),material);
+  haze.name='Kabut Biru Sorot Sendu';
+  haze.position.set(-.84,1.37,-2.35);
+  return haze;
+}
+
+export function createSadSpotlight(scene,warkop,arif,{hemi,warm,fill,rimLight}){
+  const uniforms={effectTime:{value:0},mood:{value:0}};
+  const group=new THREE.Group();
+  group.name='Sorot Sendu Arif';
+  group.visible=false;
+  group.add(mist(uniforms),drizzle(uniforms));
+  const spot=new THREE.SpotLight(0xc4dcff,0,6,.37,.73,2);
+  spot.name='Sorot Biru Atas Arif';
+  spot.position.set(arif.x+.055,2.69,arif.z+1.06);
+  spot.target.position.set(arif.x+.034,1.29,arif.z+.082);
+  group.add(spot,spot.target);
+  scene.add(group);
+
+  const practicals=[];
+  const flats=new Map();
+  const halos=new Map();
+  warkop.traverse(object=>{
+    if(object.isLight) practicals.push([object,object.intensity]);
+    const m=object.material;
+    if(m?.isMeshBasicMaterial&&!flats.has(m)) flats.set(m,m.color.clone());
+    if(m?.isSpriteMaterial&&!halos.has(m)) halos.set(m,m.opacity);
+  });
+  const channels=[
+    [scene,'background',0x080f24],[scene.fog,'color',0x152540],
+    [hemi,'color',0x9ab8f6],[hemi,'groundColor',0x404d6b],
+    [fill,'color',0x9dc9ff],[rimLight,'color',0x87afe8],
+  ].map(([object,property,color])=>({object,property,cool:new THREE.Color(color),original:new THREE.Color()}));
+  const lights=[[hemi,.49],[warm,.15],[fill,.45],[rimLight,.85]]
+    .map(([light,end])=>({light,end,original:0}));
+  let wasActive=false;
+  let fogDensity;
+
+  return function applySadSpotlight(amount=0,time=0){
+    if(!amount&&!wasActive) return;
+    if(!wasActive){
+      for(const entry of channels) entry.original.copy(entry.object[entry.property]);
+      for(const entry of lights) entry.original=entry.light.intensity;
+      fogDensity=scene.fog.density;
+    }
+    for(const {object,property,cool,original} of channels) object[property].copy(original).lerp(cool,amount);
+    for(const {light,end,original} of lights) light.intensity=THREE.MathUtils.lerp(original,end,amount);
+    for(const [light,intensity] of practicals) light.intensity=intensity*(1-.93*amount);
+    for(const [material,color] of flats) material.color.copy(color).multiplyScalar(1-.88*amount);
+    for(const [material,opacity] of halos) material.opacity=opacity*(1-.95*amount);
+    scene.fog.density=THREE.MathUtils.lerp(fogDensity,.151,amount);
+
+    wasActive=amount>0;
+    group.visible=wasActive;
+    spot.intensity=8.6*amount;
+    uniforms.mood.value=amount;
+    uniforms.effectTime.value=time;
+  };
+}

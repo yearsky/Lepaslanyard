@@ -82,7 +82,7 @@ function draw(useAudio=false, renderedVoice, useTimeline=Boolean(recording)){
   const previousShot=shot&&shotAt(episode,shot.start-.000001);
   const scene=useTimeline?(episode.scene??'warkop'):previewScene();
   const camera=stage.draw({
-    shot,previousShot,shots:episode.shots,time:sample,voice,scene,
+    shot,previousShot,shots:episode.shots,time:sample,voice,scene,wardrobe:episode.wardrobe,
     selectedCamera:useTimeline?'':$('camera').value,pushIn:$('zoom').checked,
   });
   compose(composite,stage.canvas,shot,sample,$('subtitles').checked,camera,scene);

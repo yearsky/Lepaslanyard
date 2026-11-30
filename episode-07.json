@@ -1,0 +1,30 @@
+{
+  "title": "Gaji sisa doa",
+  "scene": "warkop",
+  "wardrobe": "casual_friday",
+  "duration": 43.5,
+  "shots": [
+    {"id":"01","start":0,"end":5.2,"speaker":"arif","camera":"cam_arif","cameraEffect":"slow_push","expression":"Lelah","headMotion":"tired_shake","bodyGesture":"tired_explain","sfx":"none","text":"Gue tuh heran sama rekening gue. Gaji baru masuk jam sepuluh pagi... jam dua belas siang udah tinggal angka buat bertahan hidup.","voiceFile":"vo/episode-07/01-arif.mp3"},
+    {"id":"02","start":5.2,"end":8.2,"speaker":"bima","camera":"cam_bima","cameraEffect":"slow_push","expression":"Antusias","headMotion":"eager_nod","bodyGesture":"eager_lean","sfx":"ding","text":"Wah, Abang abis beli HP baru ya?","voiceFile":"vo/episode-07/02-bima.mp3"},
+    {"id":"03","start":8.2,"end":16,"speaker":"arif","camera":"cam_arif","cameraEffect":"sad_spotlight","effectAt":0,"expression":"Lelah","headMotion":"tired_shake","bodyGesture":"tired_explain","sfx":"sad_chord","sfxCues":[{"name":"cash_drain","at":4.8}],"bgmMute":true,"text":"Beli apaan, Bim. Baru bayar kosan, transfer orang tua, bayar tagihan... pas dicek lagi cuma sisa cukup buat es kopi sama doa.","voiceFile":"vo/episode-07/03-arif.mp3",
+      "bankTracker": {
+        "initialBalance": 7000000,
+        "startLabel": "10:00 WIB",
+        "endLabel": "12:00 WIB",
+        "finalAt": 4.8,
+        "finalNote": "Cukup buat es kopi & doa",
+        "transactions": [
+          {"at":1.2,"amount":1850000,"label":"Bayar Kosan"},
+          {"at":2.4,"amount":1500000,"label":"Transfer Orang Tua"},
+          {"at":3.6,"amount":3626600,"label":"Listrik, WiFi & Cicilan"}
+        ]
+      }
+    },
+    {"id":"04","start":16,"end":17.3,"speaker":"damar","camera":"cam_damar","cameraEffect":"punch_zoom","effectAt":0,"expression":"KetawaSinis","headMotion":"still","bodyGesture":"laugh_chuckle","sfx":"laugh_chuckle","text":""},
+    {"id":"05","start":17.3,"end":24.2,"speaker":"damar","camera":"cam_damar","cameraEffect":"punch_zoom","effectAt":4.2,"expression":"Skeptis","headMotion":"deadpan_turn","bodyGesture":"deadpan_chill","sfx":"pop_accent","text":"Makanya siklus pekerja kantoran tuh jelas: tanggal dua puluh lima pesen kopi yang ada krimnya, tanggal lima belas udah balik ke kopi sachet warkop.","voiceFile":"vo/episode-07/05-damar.mp3"},
+    {"id":"06","start":24.2,"end":28.8,"speaker":"bima","camera":"cam_bima","cameraEffect":"slow_push","expression":"Kaget","headMotion":"eager_nod","bodyGesture":"eager_lean","sfx":"question_boing","text":"Pantesan minggu lalu Abang ngajak nongkrong di kafe, minggu ini kita balik lagi ke sini...","voiceFile":"vo/episode-07/06-bima.mp3"},
+    {"id":"07","start":28.8,"end":30,"speaker":"arif","camera":"cam_arif","cameraEffect":"micro_shake","effectAt":0,"expression":"Lelah","headMotion":"still","bodyGesture":"shock_freeze","sfx":"record_scratch","text":""},
+    {"id":"08","start":30,"end":36.4,"speaker":"damar","camera":"cam_damar","cameraEffect":"punch_zoom","effectAt":4,"expression":"Skeptis","headMotion":"deadpan_turn","bodyGesture":"deadpan_chill","sfx":"vine_boom","text":"Bukan balik, Bim. Ini namanya penyesuaian cashflow biar nggak minjem ke temen sebelah.","voiceFile":"vo/episode-07/08-damar.mp3"},
+    {"id":"09","start":36.4,"end":43.5,"speaker":"arif","camera":"cam_wide","cameraEffect":"pull_back","transitionDuration":1.2,"expression":"KetawaGetir","headMotion":"tired_shake","bodyGesture":"tired_explain","reactions":{"arif":"KetawaGetir","damar":"Skeptis","bima":"Kaget"},"reactionGestures":{"bima":"shock_freeze"},"sfx":"outro_chime","text":"Gaji lu biasanya bertahan berapa jam sebelum ludes buat bayar tagihan? Jujur di komen.","voiceFile":"vo/episode-07/09-arif.mp3"}
+  ]
+}

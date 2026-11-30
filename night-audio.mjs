@@ -104,6 +104,26 @@ function outroChime(samples) {
   }
 }
 
+function cashDrain(samples) {
+  const noiseTick=noise(367551);
+  const notes=[{at:0,hz:572},{at:.076,hz:442},{at:.152,hz:327},{at:.239,hz:219}];
+  for(const [index,{at,hz}] of notes.entries()){
+    let phase=0,paper=0;
+    const offset=Math.round(at*soundRate);
+    const size=Math.min(Math.round((index===notes.length-1?.140:.092)*soundRate),samples.length-offset);
+    for(let i=0;i<size;i++){
+      const time=i/soundRate;
+      phase+=tau*hz*(.90+.10*Math.exp(-time*34))/soundRate;
+      paper+=(noiseTick()-paper)*.21;
+      const attack=1-Math.exp(-time*380);
+      const end=clamp((size-i)/(soundRate*.032));
+      const beep=(Math.sin(phase)+.18*Math.sin(phase*2))*Math.exp(-time*25);
+      const snap=paper*.21*Math.exp(-time*87);
+      samples[offset+i]+=attack*end*(.47*beep+snap);
+    }
+  }
+}
+
 function laughChuckle(samples) {
   const air = noise(18959);
   const accents = [.84, 1, .88, .71, .66, .49, .32];
@@ -167,6 +187,8 @@ const effects = {
   chakszzz: {duration:.36, level:.65, synth:chakszzz},
   soft_chuckle: {duration:.77, level:.29, synth:softChuckle},
   wa_ting: {duration:.29, level:.42, synth:waTing},
+  sad_chord: {duration:3.6, level:.34, synth:sadChord},
+  cash_drain: {duration:.42, level:.30, synth:cashDrain},
 };
 
 const beat = 60/88;
@@ -179,6 +201,28 @@ function electricPiano(t,hz,velocity) {
   const tine=.24*Math.sin(phase*2.004)*Math.exp(-t*5.8)+.09*Math.sin(phase*3.018)*Math.exp(-t*8.1);
   return velocity*envelope*(Math.sin(phase+.31*Math.sin(phase*2.007)*Math.exp(-t*4.1))+tine)
     *(.89+.11*Math.sin(tau*t*4.6));
+}
+
+function sadChord(samples) {
+  // A softly rolled F minor add9. Keep the upper tones low under the narration.
+  const notes=[{midi:41,velocity:.18},{midi:48,velocity:.15},{midi:56,velocity:.21},
+    {midi:60,velocity:.14},{midi:67,velocity:.084}];
+  for(const [index,{midi,velocity}] of notes.entries()){
+    const hz=frequencies(midi);
+    const offset=Math.round(index*.023*soundRate);
+    const decay=.76+index*.095;
+    for(let i=offset;i<samples.length;i++){
+      const t=(i-offset)/soundRate;
+      const phase=tau*hz*t;
+      const sustain=(.83*Math.exp(-t*decay)+.17*Math.exp(-t*5.8));
+      const attack=1-Math.exp(-t*98);
+      const release=clamp((samples.length-i)/(soundRate*.44));
+      const body=Math.sin(phase+.19*Math.sin(phase*2.008)*Math.exp(-t*4.5));
+      const tine=(.13*Math.sin(phase*2.007)+.041*Math.sin(phase*3.018))*Math.exp(-t*2.3);
+      const chorus=.16*Math.sin(phase*.9988+index*.68)*(1-Math.exp(-t*9));
+      samples[i]+=velocity*attack*sustain*release*(body+tine+chorus);
+    }
+  }
 }
 
 function mutedBass(t,hz,velocity) {
