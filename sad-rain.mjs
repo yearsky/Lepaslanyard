@@ -117,7 +117,7 @@ export function createSadSpotlight(scene,warkop,arif,{hemi,warm,fill,rimLight}){
   let wasActive=false;
   let fogDensity;
 
-  return function applySadSpotlight(amount=0,time=0){
+  return function applySadSpotlight(amount=0,time=0,wallet=false){
     if(!amount&&!wasActive) return;
     if(!wasActive){
       for(const entry of channels) entry.original.copy(entry.object[entry.property]);
@@ -125,15 +125,21 @@ export function createSadSpotlight(scene,warkop,arif,{hemi,warm,fill,rimLight}){
       fogDensity=scene.fog.density;
     }
     for(const {object,property,cool,original} of channels) object[property].copy(original).lerp(cool,amount);
-    for(const {light,end,original} of lights) light.intensity=THREE.MathUtils.lerp(original,end,amount);
-    for(const [light,intensity] of practicals) light.intensity=intensity*(1-.93*amount);
+    for(const {light,end,original} of lights){
+      const dim=wallet&&light===hemi?original*.20:end;
+      light.intensity=THREE.MathUtils.lerp(original,dim,amount);
+    }
+    const practicalFade=wallet?.80:.93;
+    for(const [light,intensity] of practicals) light.intensity=intensity*(1-practicalFade*amount);
     for(const [material,color] of flats) material.color.copy(color).multiplyScalar(1-.88*amount);
     for(const [material,opacity] of halos) material.opacity=opacity*(1-.95*amount);
     scene.fog.density=THREE.MathUtils.lerp(fogDensity,.151,amount);
 
     wasActive=amount>0;
     group.visible=wasActive;
-    spot.intensity=8.6*amount;
+    spot.position.y=wallet?2.51:2.69;
+    spot.position.z=arif.z+(wallet?1.16:1.06);
+    spot.intensity=(wallet?9.4:8.6)*amount;
     uniforms.mood.value=amount;
     uniforms.effectTime.value=time;
   };

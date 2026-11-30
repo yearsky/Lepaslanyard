@@ -1,4 +1,4 @@
-import { cast, clamp, PHONE_CHAT_DURATION } from './episode.mjs';
+import { cast, clamp, getCameraEffectStart, PHONE_CHAT_DURATION } from './episode.mjs';
 
 export const WIDTH=1080, HEIGHT=1920, FPS=30;
 const safe={left:.085,right:.815};
@@ -52,6 +52,35 @@ function drawFlashback(ctx, source, w, h) {
   shade.addColorStop(0,'rgba(88,50,27,0)');
   shade.addColorStop(.61,'rgba(88,50,27,.09)');
   shade.addColorStop(1,'rgba(38,24,18,.34)');
+  ctx.fillStyle=shade;
+  ctx.fillRect(0,0,1,1);
+  ctx.restore();
+}
+
+function drawSadSpotlight(ctx,source,w,h,strength){
+  ctx.save();
+  const alpha=ctx.globalAlpha;
+  const desaturation=.18*strength;
+  const canFilter=typeof ctx.filter==='string';
+  if(canFilter) ctx.filter='saturate('+(1-desaturation)+')';
+  ctx.drawImage(source,0,0,w,h);
+  if(canFilter){
+    ctx.filter='none';
+  }else{
+    const composite=ctx.globalCompositeOperation;
+    ctx.globalCompositeOperation='saturation';
+    ctx.globalAlpha=alpha*desaturation;
+    ctx.fillStyle='#808080';
+    ctx.fillRect(0,0,w,h);
+    ctx.globalCompositeOperation=composite;
+  }
+  ctx.globalAlpha=alpha*strength;
+  ctx.scale(w,h);
+  const shade=ctx.createRadialGradient(.60,.52,.17,.60,.52,.73);
+  shade.addColorStop(0,'rgba(11,33,73,0)');
+  shade.addColorStop(.25,'rgba(11,33,73,0)');
+  shade.addColorStop(.72,'rgba(13,39,83,.25)');
+  shade.addColorStop(1,'rgba(8,28,66,.51)');
   ctx.fillStyle=shade;
   ctx.fillRect(0,0,1,1);
   ctx.restore();
@@ -424,9 +453,12 @@ function drawBankTracker(ctx,tracker,elapsed,w,h){
 
 export function compose(ctx, stageCanvas, shot, time, subtitles, camera, scene) {
   const {width:w,height:h}=ctx.canvas;
-  if(camera==='cam_flashback_office') drawFlashback(ctx,stageCanvas,w,h);
-  else ctx.drawImage(stageCanvas,0,0,w,h);
   const elapsed=shot?time-shot.start:0;
+  const sadness=shot?.cameraEffect==='sad_spotlight'&&(!scene||scene==='warkop')&&time<shot.end
+    ?smoothChat((elapsed-getCameraEffectStart(shot))/.26):0;
+  if(camera==='cam_flashback_office') drawFlashback(ctx,stageCanvas,w,h);
+  else if(sadness) drawSadSpotlight(ctx,stageCanvas,w,h,sadness);
+  else ctx.drawImage(stageCanvas,0,0,w,h);
   if(shot?.overthinkingDim) drawOverthinkingDim(ctx,shot.overthinkingDim,elapsed,w,h);
   if(shot?.bankTracker) drawBankTracker(ctx,shot.bankTracker,elapsed,w,h);
   if(shot?.phoneChat) drawPhoneChat(ctx,shot.phoneChat,elapsed,w,h,scene==='trotoar_malam');

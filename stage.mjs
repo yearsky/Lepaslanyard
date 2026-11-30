@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/three/GLTFLoader.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 import { animateActor, prepareActor, WALK_PACE } from './actor-motion.mjs';
-import { cast, clamp, getCameraEffectStart, getCameraTransitionDuration, PANTAI_REVEAL_HOLD, textFace } from './episode.mjs';
+import { cast, clamp, getCameraEffectStart, getCameraTransitionDuration, getSadReactionStart, PANTAI_REVEAL_HOLD, textFace } from './episode.mjs';
 import { applyCharacterLook, createBeachReflection, createLobbyReflection, createNightWardrobe, createSceneReflections, createSurfaceGrain } from './cinema-look.mjs';
 import { createMinimarket, minimarketSeating, minimarketTable } from './minimarket.mjs';
 import { createOfficeLobby, lobbyCast } from './office-lobby.mjs';
@@ -1029,7 +1029,7 @@ export function sampleNightWalk(shots,time){
   return {time:Math.max(0,time-lost),blend};
 }
 
-function attachNightPhone(actor){
+function attachArifPhone(actor){
   const phone=new THREE.Group();
   phone.name='Arif Smartphone';
   phone.position.set(-.019,.138,.055);
@@ -1075,7 +1075,7 @@ function attachNightPhone(actor){
   light.position.set(0,.027,.017);
   phone.add(light);
   actor.arms.R.hand.add(phone);
-  return phone;
+  return {phone,light};
 }
 
 function blendCamera(from,to,progress){
@@ -1219,6 +1219,7 @@ export async function createStage() {
     cam_wide:{p:[.018,1.19,3.65],target:[.018,.795,-.12],fov:54.5},
   };
   const sadArifAngle={p:[-.43,1.49,2.24],target:[-.71,1.416,-.002],fov:41};
+  const walletAngle={p:[-.43,1.49,2.33],target:[-.715,1.383,.025],fov:42};
   const walkingPositions={
     arif:{x:-.55,z:.09,yaw:.095},
     damar:{x:.005,z:-.24,yaw:.028},
@@ -1279,7 +1280,7 @@ export async function createStage() {
   let nightSidewalk;
   let eveningMarket;
   let nightFootContacts;
-  let nightPhone;
+  let arifPhone;
   function setWardrobe(sceneName,wardrobe){
     const style=wardrobe==='casual_friday'?'friday':sceneName==='pantai'?'vacation':sceneName==='trotoar_malam'?'night':'regular';
     if(style===activeWardrobe) return;
@@ -1328,7 +1329,6 @@ export async function createStage() {
       nightSidewalk.root.add(eveningMarket.root);
       scene.add(nightSidewalk.root);
       nightFootContacts=Object.values(actors).map(actor=>footContacts(nightSidewalk.root,actor,contact));
-      nightPhone=attachNightPhone(actors.arif);
     }
     if(coastal&&!beach){
       beachReflection=createBeachReflection(renderer);
@@ -1351,7 +1351,6 @@ export async function createStage() {
     warkop.visible=!walking&&!shopping&&!office&&!coastal;
     sidewalk.root.visible=name==='trotoar';
     if(nightSidewalk) nightSidewalk.root.visible=night;
-    if(nightPhone) nightPhone.visible=night;
     camera.far=coastal?460:65;
     scene.background.setHex(walking?0x15283c:0x0d1722);
     scene.fog.color.setHex(walking?0x26384c:0x19202b);
@@ -1447,7 +1446,8 @@ export async function createStage() {
     // Keep the raised left hand and the phone at waist level in the same shot.
     const facepalmChat=sceneName==='trotoar_malam'&&actorGesture==='stop_facepalm'&&shot.phoneChat;
     const sadPortrait=sceneName==='warkop'&&cameraName==='cam_arif'&&shot?.cameraEffect==='sad_spotlight';
-    const angle=sadPortrait?sadArifAngle:facepalmChat?facepalmChatAngle:presets[cameraName];
+    const walletPortrait=sadPortrait&&actorGesture==='sad_slump';
+    const angle=walletPortrait?walletAngle:sadPortrait?sadArifAngle:facepalmChat?facepalmChatAngle:presets[cameraName];
     // Frame the chat above the cast for the whole shot so the overlay never moves the camera mid-cut.
     const nightChat=sceneName==='trotoar_malam'&&shot?.phoneChat&&cameraName===shot.camera;
     const chatHeadroom=nightChat&&!facepalmChat?({cam_arif:.225,cam_damar:.19}[cameraName]??0):0;
@@ -1460,19 +1460,29 @@ export async function createStage() {
     const punch=effect==='punch_zoom'?smooth((elapsed-start)/.13):0;
     const shake=effect==='micro_shake'&&elapsed>=start?clamp(1-(elapsed-start)/.3)**1.3:0;
     const push=slow&&(!wide||pushIn!==false)?smooth((elapsed-start)/Math.max(.001,duration-start))*(wide?.044:.087):0;
-    const sadPush=sadPortrait?.055*smooth((elapsed-start)/Math.max(.001,duration-start)):0;
+    const moodProgress=sadPortrait?smooth((elapsed-start)/Math.max(.001,duration-start)):0;
+    const sadPush=moodProgress*(walletPortrait?.34:.055);
+    // The first bump coincides with the red balance; only the rebound follows.
+    const joltElapsed=walletPortrait?elapsed-getSadReactionStart(shot)+1e-7:-1;
+    const joltTime=joltElapsed>=0?clamp(joltElapsed/.30):1;
+    const jolt=(1-joltTime)**2;
+    const joltSide=.017*jolt*Math.cos(joltTime*4.6);
+    const joltRise=-.015*jolt*Math.cos(joltTime*5.5-.19);
     const tracking=walking?.023*Math.sin(TAU*sceneTime*.43):0;
-    const side=.004*Math.sin(time*1.30)+shake*.017*Math.sin((elapsed-start)*79)+tracking;
-    const rise=.0035*Math.cos(time*1.52)+shake*.013*Math.cos((elapsed-start)*62)+
+    const side=.004*Math.sin(time*1.30)+shake*.017*Math.sin((elapsed-start)*79)+tracking+joltSide;
+    const rise=.0035*Math.cos(time*1.52)+shake*.013*Math.cos((elapsed-start)*62)+joltRise+
       (walking?.009*Math.cos(TAU*sceneTime*.85):0);
     const quotes=!sadPortrait&&actorGesture==='sarcastic_quotes';
     const explain=!sadPortrait&&actorGesture==='tired_explain';
     const handRoom=quotes?-.046:explain?-.065:0;
+    const eyeShift=walletPortrait?moodProgress:0;
     return {
       name:cameraName,
       position:[angle.p[0]+side,angle.p[1]+rise,angle.p[2]],
-      target:[angle.target[0]+side*.30+handRoom,angle.target[1]+chatHeadroom+rise*.29+punch*.048,angle.target[2]],
-      roll:shake*.012*Math.sin((elapsed-start)*68),
+      target:[angle.target[0]+side*.30+handRoom+.070*eyeShift,
+        angle.target[1]+chatHeadroom+rise*.29+punch*.048-.030*eyeShift,
+        angle.target[2]+.090*eyeShift],
+      roll:shake*.012*Math.sin((elapsed-start)*68)+.009*jolt*Math.cos(joltTime*5.3),
       fov:angle.fov+(quotes?10.5:explain?3.0:0),
       zoom:1+push+punch*.28+sadPush,
     };
@@ -1497,7 +1507,14 @@ export async function createStage() {
     setWardrobe(sceneName,wardrobe);
     const sadElapsed=sceneName==='warkop'&&shot?.cameraEffect==='sad_spotlight'?time-shot.start-getCameraEffectStart(shot):0;
     const sadness=smooth(sadElapsed/.26);
-    applySadSpotlight(sadness,Math.max(0,sadElapsed));
+    const wallet=sceneName==='warkop'&&shot?.speaker==='arif'&&shot.bodyGesture==='sad_slump';
+    applySadSpotlight(sadness,Math.max(0,sadElapsed),wallet);
+    const night=sceneName==='trotoar_malam';
+    if((night||wallet)&&!arifPhone) arifPhone=attachArifPhone(actors.arif);
+    if(arifPhone){
+      arifPhone.phone.visible=night||wallet;
+      arifPhone.light.intensity=night?.35:.11+.15*sadness;
+    }
     const walk=sceneName==='trotoar_malam'?sampleNightWalk(shots,sceneTime):undefined;
     const trackingTime=walk?.time??sceneTime;
     let frame=cameraFrame(shot,time,time,trackingTime,sceneName,selectedCamera,pushIn);
@@ -1529,7 +1546,7 @@ export async function createStage() {
       return frame.name;
     }
     for(const [i,id] of Object.keys(cast).entries()) animateActor(actors[id],id,shot,time,voice,87+i*114,sceneName,trackingTime,previousShot,walk);
-    if(sadness) arifHead.bone.rotateOnAxis(arifPitch,.165*sadness);
+    if(sadness&&!wallet) arifHead.bone.rotateOnAxis(arifPitch,.165*sadness);
     if(sceneName==='trotoar') {
       for(const update of updateFootContacts) update();
       sidewalk.update(sceneTime);

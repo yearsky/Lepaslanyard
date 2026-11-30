@@ -14,9 +14,10 @@ export const presets = {
   Sarkas: { smile:.47, squint:.42, browUp:.46, lookRight:.17 },
   KetawaGetir: { smile:.91, squint:.57, browUp:.28 },
   KetawaSinis: { smile:1.0, squint:.85, jawOpen:.52, browUp:.25 },
+  Devastated: { frown:.92, browUp:.72, squint:.45, lookDown:.55 },
 };
 export const motions = ['still','tired_shake','eager_nod','sarcastic_tilt','deadpan_turn'];
-export const gestures = ['idle','tired_explain','sarcastic_quotes','deadpan_chill','eager_lean','shock_freeze','laugh_chuckle','small_chuckle','phone_parno','stop_facepalm'];
+export const gestures = ['idle','tired_explain','sarcastic_quotes','deadpan_chill','eager_lean','shock_freeze','laugh_chuckle','small_chuckle','phone_parno','stop_facepalm','sad_slump'];
 export const sfxNames = ['none','vine_boom','record_scratch','ding','pop_accent','question_boing','outro_chime','laugh_chuckle','chakszzz','soft_chuckle','wa_ting','sad_chord','cash_drain'];
 export const cameraEffects = ['none','slow_push','punch_zoom','micro_shake','pull_back','establishing_zoom','pantai_reveal','sad_spotlight'];
 const transitionDefaults = {pull_back:1.28, establishing_zoom:3.4, pantai_reveal:4};
@@ -34,6 +35,8 @@ export function getCameraTransitionDuration(shot) {
 }
 
 export const getSfxStart = shot => shot.sfxAt ?? getCameraEffectStart(shot);
+
+export const getSadReactionStart = shot => shot.bankTracker?.finalAt ?? (shot.end-shot.start)*.615;
 
 export const clamp = (n, a=0, b=1) => Math.max(a,Math.min(b,n));
 

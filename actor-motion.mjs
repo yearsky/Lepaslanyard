@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { bindFace } from './face-rig.mjs';
-import { cast, clamp, presets, textFace, withoutArticulation } from './episode.mjs';
+import { cast, clamp, getSadReactionStart, presets, textFace, withoutArticulation } from './episode.mjs';
 
 const sides = ['L', 'R'];
 const digits = ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb'];
@@ -166,6 +166,32 @@ const bodyPoses = {
       },
     };
   },
+  sad_slump(_phase, seconds, _id, shot) {
+    const hit = seconds - getSadReactionStart(shot);
+    const entered = smooth(seconds, 0, .58);
+    const blank = smooth(hit, 0, 1.55);
+    const inhale = envelope(hit, .03, .72, .86, 1.60);
+    const drop = smooth(hit, .86, 1.66);
+    const shake = (1 - smooth(hit, -.10, 1.18)) * Math.sin(2 * Math.PI * 1.05 * seconds) * entered;
+    return {
+      spine: [.110 * entered - .023 * inhale + .043 * drop, .018 * entered, .027 * entered],
+      chest: [.062 * entered - .045 * inhale + .037 * drop, .011 * shake, .013 * entered],
+      chestLift: .020 * inhale - .009 * drop,
+      shrug: -.080 * entered + .090 * inhale - .032 * drop,
+      head: [.238 * entered - .456 * blank - .027 * inhale, .065 * shake, .044 * entered - .035 * blank],
+      sadEyes: { down: lerp(.77, .035, blank), innerBrow: .115 * (1 - .25 * blank) },
+      handsAtTable: true,
+      L: {
+        raised: [.207, .754, .195], raiseWeight: 1, direction: [.12, -.044, .992],
+        directionWeight: 1, roll: .013, curl: [.043, .050, .050, .065, .060],
+        tableRest: true,
+      },
+      R: {
+        phone: { mode: 'tableRead', target: [-.129, .841 - .026 * drop, .314], amount: 1, seated: true },
+        curl: [.52, .70, .74, .69, .43],
+      },
+    };
+  },
   shock_freeze(phase, seconds) {
     const jolt = envelope(seconds, 0, .11, .19, .47);
     const held = smooth(seconds, 0, .13) * (1 - smooth(phase, .82, 1));
@@ -240,10 +266,14 @@ export function prepareActor(model, config) {
   if (!rig.headPivot) throw new Error('HeadPivot tidak ditemukan untuk ' + config.name);
   const bones = {};
   const brows = [];
+  const browRest = new Map();
   const mouth = [];
   model.traverse(object => {
     if (object.isBone) bones[object.name] = object;
-    if (object.morphTargetDictionary?.browUp !== undefined && /^Brow_/i.test(object.name)) brows.push(object);
+    if (object.morphTargetDictionary?.browUp !== undefined && /^Brow_/i.test(object.name)) {
+      brows.push(object);
+      browRest.set(object, { position: object.position.clone(), quaternion: object.quaternion.clone() });
+    }
     if (/^Mouth[_\s]/i.test(object.name)) mouth.push({
       mesh: object, restPosition: object.position.clone(), restRotation: object.quaternion.clone(),
     });
@@ -269,7 +299,7 @@ export function prepareActor(model, config) {
   const chestParentScale = chest.parent.getWorldScale(new THREE.Vector3()).y;
   const chestLiftAxis = localY.clone().applyQuaternion(joints.Spine.inverseBasis).divideScalar(chestParentScale);
   return {
-    model, rig, brows, mouth, joints, config, legs, chestLiftAxis, chestRestPosition: chest.position.clone(),
+    model, rig, brows, browRest, mouth, joints, config, legs, chestLiftAxis, chestRestPosition: chest.position.clone(),
     hipsCenter, hipsRestPosition: hips.position.clone(), hipsModelToParent, hipsParentScale: parentScale,
     arms: Object.fromEntries(sides.map(side => [side, setupArm(bones, side, worldToModel, rotationInverse)])),
     work: {
@@ -340,16 +370,22 @@ function gripOrientation(normal, top){
 const holdPhone = {
   carry: gripOrientation(new THREE.Vector3(.862,.124,-.492),new THREE.Vector3(.02,-.981,.191)),
   read: gripOrientation(new THREE.Vector3(.235,.652,-.721),new THREE.Vector3(-.17,.98,.02)),
+  tableRead: gripOrientation(new THREE.Vector3(.134,.883,-.451),new THREE.Vector3(-.15,.98,.03)),
 };
 const foreheadPalm = gripOrientation(new THREE.Vector3(-.39,-.11,-.914),new THREE.Vector3(-.26,.963,-.016));
 
-function phoneTarget(stance, move, work){
-  work.wrist.fromArray(stance.wrist);
-  work.turn.copy(holdPhone.carry);
+function phoneTarget(arm, stance, move, work){
+  if(stance?.phoneGrip){
+    work.wrist.fromArray(stance.wrist);
+    work.turn.copy(holdPhone.carry);
+  }else{
+    work.wrist.copy(arm.wristRest);
+    work.turn.copy(arm.restHandRotation);
+  }
   const gesture = move?.phone;
   if(!gesture) return;
   work.target.fromArray(gesture.target);
-  work.target.y += stance.lift;
+  work.target.y += stance?.lift ?? 0;
   work.wrist.lerp(work.target, gesture.amount);
   work.turn.slerp(holdPhone[gesture.mode], gesture.amount);
 }
@@ -366,8 +402,8 @@ function raisePalmToForehead(actor, arm, gesture, work){
 }
 
 function armTarget(arm, move, stance, work, actor) {
-  if(stance?.phoneGrip){
-    phoneTarget(stance, move, work);
+  if(stance?.phoneGrip || move?.phone?.seated){
+    phoneTarget(arm, stance, move, work);
     return;
   }
   work.wrist.copy(arm.wristRest);
@@ -431,6 +467,12 @@ function poseArm(arm, move, actor, stance, priorMove, blend) {
     work.turn.slerp(work.priorPalm, 1 - blend);
   }
   work.palm.copy(work.turn);
+  if(priorMove?.tableRest && !move?.tableRest && blend<1){
+    // Retract toward Arif before dropping the left palm below the tabletop.
+    const withdraw = envelope(blend, 0, .34, .61, 1);
+    work.wrist.z -= .23 * withdraw;
+    work.wrist.y += .15 * envelope(blend, 0, .35, .50, .80);
+  }
   const forehead = lerp(priorMove?.forehead?.amount ?? 0, move?.forehead?.amount ?? 0, blend);
   if(forehead>0 && forehead<1){
     // Arc the free hand around the shoulder on its way in and out.
@@ -682,12 +724,13 @@ const blendAxes = (from = neutral, to = neutral, amount) => [
   lerp(from[0], to[0], amount), lerp(from[1], to[1], amount), lerp(from[2], to[2], amount),
 ];
 
-function shotMotion(shot, id, resting, time) {
+function shotMotion(shot, id, resting, time, scene) {
   const focal = shot?.speaker === id;
   const seconds = shot ? Math.max(0, time - shot.start) : 0;
   const phase = shot ? clamp(seconds / (shot.end - shot.start)) : 0;
-  const gesture = shot?.reactionGestures?.[id] ?? (focal ? shot.bodyGesture : null);
-  const pose = bodyPoses[gesture]?.(phase, seconds, id) ?? {};
+  const requested = shot?.reactionGestures?.[id] ?? (focal ? shot.bodyGesture : null);
+  const gesture = requested === 'sad_slump' && scene !== 'warkop' ? 'tired_explain' : requested;
+  const pose = bodyPoses[gesture]?.(phase, seconds, id, shot) ?? {};
   const preset = shot?.reactions?.[id] ?? (focal ? shot.expression : resting);
   const head = focal ? (headBeats[shot.headMotion] ?? headBeats.still)(phase) : neutral;
   return { focal, seconds, phase, gesture, pose, preset, head };
@@ -727,26 +770,47 @@ function applyBody(actor, posture, pose, head, glanceYaw, time, seed, stance, pr
   rotateJoint(joints.Neck, .37 * (head[0] + headPose[0]), .45 * glanceYaw, .31 * headPose[2], work);
   rotateJoint(joints.Head, .63 * (head[0] + headPose[0]) - .010 * breathing,
     head[1] + headPose[1] + .55 * glanceYaw - .030 * counterTurn, head[2] + .69 * headPose[2], work);
+  // At the spotlight cut his hands are already braced at the table.
+  const armBlend = pose.handsAtTable ? 1 : blend;
   for (const side of sides) {
     const sign = side === 'L' ? 1 : -1;
     const forwardShoulder = side === 'R' ? lerp(priorPose?.rightShoulderYaw ?? 0, pose.rightShoulderYaw ?? 0, blend) : 0;
     rotateJoint(joints['Shoulder_' + side], 0, .006 * breathing + forwardShoulder, sign * (.013 * breathing + shrug), work);
-    poseArm(actor.arms[side], pose[side], actor, stance?.[side], priorPose?.[side], blend);
+    poseArm(actor.arms[side], pose[side], actor, stance?.[side], priorPose?.[side], armBlend);
+  }
+}
+
+function tiltSadBrows(actor, amount){
+  if(!amount && !actor.sadBrowActive) return;
+  actor.sadBrowActive=amount>0;
+  for(const brow of actor.brows){
+    const rest=actor.browRest.get(brow);
+    brow.position.copy(rest.position);
+    brow.quaternion.copy(rest.quaternion);
+    if(!amount) continue;
+    const side=brow.name.includes('_L')?1:-1;
+    const pivot=actor.work.target.set(.169*side,.183,0);
+    brow.rotateZ(-side*amount);
+    actor.work.point.copy(pivot).applyQuaternion(rest.quaternion)
+      .sub(pivot.applyQuaternion(brow.quaternion));
+    brow.position.add(actor.work.point);
   }
 }
 
 export function animateActor(actor, id, shot, time, voice, seed, scene = 'warkop', sceneTime = time, previousShot, walkState) {
   const { resting, x } = actor.config;
-  const { focal, seconds, phase, gesture, pose, preset, head } = shotMotion(shot, id, resting, time);
+  const { focal, seconds, phase, gesture, pose, preset, head } = shotMotion(shot, id, resting, time, scene);
   const speaking = focal && Boolean(shot.text.trim());
   const withPhone = scene === 'trotoar_malam' && id === 'arif';
   const facepalmCut = withPhone && (gesture === 'stop_facepalm'
     || previousShot?.bodyGesture === 'stop_facepalm'&&previousShot.speaker===id);
-  const cutTime = facepalmCut ? .70 : withPhone ? .27 : .12;
+  const sadCut = scene === 'warkop' && id === 'arif'
+    && (gesture === 'sad_slump' || previousShot?.bodyGesture === 'sad_slump'&&previousShot.speaker===id);
+  const cutTime = sadCut ? .45 : facepalmCut ? .70 : withPhone ? .27 : .12;
   const blendWindow = shot && Math.min(cutTime, (shot.end - shot.start) * .5);
   const blend = shot && previousShot?.end === shot.start ? smooth(seconds, 0, blendWindow) : 1;
   // A shot cut blends only motion targets. Voice and gait still sample the current frame.
-  const prior = blend < 1 ? shotMotion(previousShot, id, resting, previousShot.end) : null;
+  const prior = blend < 1 ? shotMotion(previousShot, id, resting, previousShot.end, scene) : null;
   const weights = speaking ? withoutArticulation(preset) : { ...presets[preset] };
   if (speaking) {
     Object.assign(weights, voice ?? textFace(shot, seconds));
@@ -794,6 +858,10 @@ export function animateActor(actor, id, shot, time, voice, seed, scene = 'warkop
     weights.frown = Math.max(weights.frown ?? 0, .55 * worry);
     weights.squint = Math.max(weights.squint ?? 0, .31 * worry);
   }
+  if(pose.sadEyes || prior?.pose.sadEyes){
+    weights.lookDown=lerp(prior?.pose.sadEyes?.down ?? weights.lookDown ?? 0,
+      pose.sadEyes?.down ?? weights.lookDown ?? 0,blend);
+  }
   actor.rig.set(weights);
   const stance = scene === 'trotoar' ? walkCycle(actor, id, sceneTime)
     : scene === 'trotoar_malam' ? nighttimeWalk(actor, id, sceneTime, walkState)
@@ -802,6 +870,7 @@ export function animateActor(actor, id, shot, time, voice, seed, scene = 'warkop
   if (!stance) resetLegs(actor);
   const headMotion = prior ? blendAxes(prior.head, head, blend) : head;
   applyBody(actor, seatedPostures[id], pose, headMotion, glanceYaw, time, seed, stance, prior?.pose, blend);
+  tiltSadBrows(actor,lerp(prior?.pose.sadEyes?.innerBrow ?? 0,pose.sadEyes?.innerBrow ?? 0,blend));
 
   const sarcastic = preset === 'Sarkas' ? envelope(phase, 0, .18, .81, 1) : 0;
   if (sarcastic) {
