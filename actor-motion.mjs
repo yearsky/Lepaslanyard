@@ -147,7 +147,7 @@ const bodyPoses = {
     };
   },
   stop_facepalm(phase, seconds) {
-    const hold = smooth(seconds, 0, .37);
+    const hold = smooth(seconds, 0, .62);
     const shake = envelope(phase, .16, .29, .76, .98) * Math.sin(2 * Math.PI * 2.2 * seconds);
     const lean = hold * (.84 + .16 * pulse(phase, .55, .23));
     return {
@@ -424,6 +424,16 @@ function poseArm(arm, move, actor, stance, priorMove, blend) {
     work.turn.slerp(work.priorPalm, 1 - blend);
   }
   work.palm.copy(work.turn);
+  if(stance?.phoneGrip){
+    const entering=move?.phone?.temple?move.phone.amount:0;
+    const leaving=priorMove?.phone?.temple?priorMove.phone.amount:0;
+    const lift=lerp(leaving,entering,blend);
+    // Lift the phone around the shoulder, keeping the elbow away from its
+    // fully folded limit on the way up and down.
+    const arc=Math.sin(Math.PI*lift)**2;
+    work.wrist.x-=.034*arc;
+    work.wrist.z+=.147*arc;
+  }
 
   // Preserve the seated contact points between gestures.
   const moving = stance ? 1 : smooth(work.wrist.distanceTo(arm.wristRest), .006, .065);
@@ -725,7 +735,10 @@ export function animateActor(actor, id, shot, time, voice, seed, scene = 'warkop
   const { focal, seconds, phase, gesture, pose, preset, head } = shotMotion(shot, id, resting, time);
   const speaking = focal && Boolean(shot.text.trim());
   const withPhone = scene === 'trotoar_malam' && id === 'arif';
-  const blendWindow = shot && Math.min(withPhone?.27:.12, (shot.end - shot.start) * .5);
+  const templeCut = withPhone && (gesture === 'stop_facepalm'
+    || previousShot?.bodyGesture === 'stop_facepalm'&&previousShot.speaker===id);
+  const cutTime = templeCut ? .62 : withPhone ? .27 : .12;
+  const blendWindow = shot && Math.min(cutTime, (shot.end - shot.start) * .5);
   const blend = shot && previousShot?.end === shot.start ? smooth(seconds, 0, blendWindow) : 1;
   // A shot cut blends only motion targets. Voice and gait still sample the current frame.
   const prior = blend < 1 ? shotMotion(previousShot, id, resting, previousShot.end) : null;
