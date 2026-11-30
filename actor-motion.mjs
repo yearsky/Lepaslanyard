@@ -138,16 +138,17 @@ const bodyPoses = {
     const lift = smooth(seconds, 0, .46);
     const recheck = pulse(phase, .66, .16);
     return {
-      spine: [.057 * lift, -.025 * lift, .013 * lift],
-      chest: [.037 * lift, -.018 * lift, 0],
-      head: [(.31 + .058 * recheck) * lift, -.049 * lift, .035 * lift],
+      spine: [-.063 * lift, -.025 * lift, .013 * lift],
+      chest: [-.035 * lift, -.018 * lift, 0],
+      rightShoulderYaw: .53 * lift,
+      head: [(.157 + .027 * recheck) * lift, -.041 * lift, .035 * lift],
       phoneGaze: (.69 + .15 * recheck) * lift,
       phoneWorry: .73 * lift,
-      R: { phone: { mode: 'read', target: [-.157, .918 + .022 * recheck, .268], amount: lift } },
+      R: { phone: { mode: 'read', target: [-.149, .902 + .010 * recheck, .548], amount: lift } },
     };
   },
   stop_facepalm(phase, seconds) {
-    const hold = smooth(seconds, 0, .62);
+    const hold = smooth(seconds, 0, .70);
     const shake = envelope(phase, .16, .29, .76, .98) * Math.sin(2 * Math.PI * 2.2 * seconds);
     const lean = hold * (.84 + .16 * pulse(phase, .55, .23));
     return {
@@ -157,10 +158,11 @@ const bodyPoses = {
       shrug: .064 * hold,
       phoneGaze: .25 * hold,
       phoneWorry: .69 * hold,
-      // HeadPivot units keep the grip at the temple as Arif shakes his head.
-      R: {
-        phone: { mode: 'facepalm', temple: [-.43, .535, .245], amount: hold },
-        curl: [-.26, -.26, -.26, -.26, -.48],
+      R: { phone: { mode: 'read', target: [-.146, .644, .242], amount: hold } },
+      L: {
+        // HeadPivot units keep the empty palm at the forehead through the shake.
+        forehead: { target: [.389, .474, .321], amount: hold },
+        curl: [.09, .065, .045, .07, .11],
       },
     };
   },
@@ -205,8 +207,10 @@ function setupArm(bones, side, worldToModel, modelRotationInverse) {
     const hinge = localY.clone().cross(inward).normalize();
     return { bone, hinge, rest: bone.quaternion.clone() };
   });
+  const localPalm = closing.clone().applyQuaternion(restHandRotation.clone().invert());
+  const inversePalmFrame = gripOrientation(localPalm, localY).invert();
   return {
-    upper, forearm, hand, elbowRest, wristRest, restHandRotation, palmDirection, fingers,
+    upper, forearm, hand, elbowRest, wristRest, restHandRotation, palmDirection, fingers, inversePalmFrame,
     humerus: upperRest.distanceTo(elbowRest), ulna: elbowRest.distanceTo(wristRest),
     upperRest: upper.quaternion.clone(), forearmRest: forearm.quaternion.clone(),
   };
@@ -326,42 +330,44 @@ function orientInModel(bone, orientation, work) {
 
 // The phone mounts flat to Hand_R: +Y is the top of the phone and +Z
 // is its glass normal. Build each pose directly in character model space.
-function phoneOrientation(normal, top){
-  const z = new THREE.Vector3(...normal).normalize();
-  const x = new THREE.Vector3(...top).cross(z).normalize();
+function gripOrientation(normal, top){
+  const z = normal.clone().normalize();
+  const x = top.clone().cross(z).normalize();
   const y = z.clone().cross(x);
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
 }
 
 const holdPhone = {
-  carry: phoneOrientation([.862,.124,-.492],[.02,-.981,.191]),
-  read: phoneOrientation([.235,.652,-.721],[-.17,.98,.02]),
-  facepalm: phoneOrientation([.055,.11,.992],[-.52,.85,-.075]),
+  carry: gripOrientation(new THREE.Vector3(.862,.124,-.492),new THREE.Vector3(.02,-.981,.191)),
+  read: gripOrientation(new THREE.Vector3(.235,.652,-.721),new THREE.Vector3(-.17,.98,.02)),
 };
+const foreheadPalm = gripOrientation(new THREE.Vector3(-.39,-.11,-.914),new THREE.Vector3(-.26,.963,-.016));
 
-function phoneTarget(stance, move, work, actor){
+function phoneTarget(stance, move, work){
   work.wrist.fromArray(stance.wrist);
   work.turn.copy(holdPhone.carry);
   const gesture = move?.phone;
   if(!gesture) return;
-  if(gesture.temple){
-    // Keep both the wrist target and the phone tilt relative to the skull.
-    work.target.fromArray(gesture.temple);
-    actor.rig.headPivot.localToWorld(work.target).applyMatrix4(work.modelInverse);
-    actor.rig.headPivot.getWorldQuaternion(work.rest);
-    work.roll.copy(work.modelRotation).invert().multiply(work.rest).multiply(holdPhone.facepalm);
-    work.turn.slerp(work.roll,gesture.amount);
-  }else{
-    work.target.fromArray(gesture.target);
-    work.target.y += stance.lift;
-    work.turn.slerp(holdPhone[gesture.mode], gesture.amount);
-  }
+  work.target.fromArray(gesture.target);
+  work.target.y += stance.lift;
   work.wrist.lerp(work.target, gesture.amount);
+  work.turn.slerp(holdPhone[gesture.mode], gesture.amount);
+}
+
+function raisePalmToForehead(actor, arm, gesture, work){
+  const pivot = actor.rig.headPivot;
+  work.target.fromArray(gesture.target);
+  pivot.localToWorld(work.target).applyMatrix4(work.modelInverse);
+  work.wrist.lerp(work.target, gesture.amount);
+  pivot.getWorldQuaternion(work.rest);
+  work.roll.copy(work.modelRotation).invert()
+    .multiply(work.rest).multiply(foreheadPalm).multiply(arm.inversePalmFrame);
+  work.turn.slerp(work.roll, gesture.amount);
 }
 
 function armTarget(arm, move, stance, work, actor) {
   if(stance?.phoneGrip){
-    phoneTarget(stance, move, work, actor);
+    phoneTarget(stance, move, work);
     return;
   }
   work.wrist.copy(arm.wristRest);
@@ -400,6 +406,7 @@ function armTarget(arm, move, stance, work, actor) {
   work.turn.multiply(arm.restHandRotation);
   const roll = (move?.roll ?? 0) + (stance ? stance.roll * (1 - (move?.directionWeight ?? 0)) : 0);
   if (roll) work.turn.multiply(work.roll.setFromAxisAngle(localY, roll));
+  if(move?.forehead) raisePalmToForehead(actor, arm, move.forehead, work);
 }
 
 function poseArm(arm, move, actor, stance, priorMove, blend) {
@@ -424,15 +431,12 @@ function poseArm(arm, move, actor, stance, priorMove, blend) {
     work.turn.slerp(work.priorPalm, 1 - blend);
   }
   work.palm.copy(work.turn);
-  if(stance?.phoneGrip){
-    const entering=move?.phone?.temple?move.phone.amount:0;
-    const leaving=priorMove?.phone?.temple?priorMove.phone.amount:0;
-    const lift=lerp(leaving,entering,blend);
-    // Lift the phone around the shoulder, keeping the elbow away from its
-    // fully folded limit on the way up and down.
-    const arc=Math.sin(Math.PI*lift)**2;
-    work.wrist.x-=.034*arc;
-    work.wrist.z+=.147*arc;
+  const forehead = lerp(priorMove?.forehead?.amount ?? 0, move?.forehead?.amount ?? 0, blend);
+  if(forehead>0 && forehead<1){
+    // Arc the free hand around the shoulder on its way in and out.
+    const arc=Math.sin(Math.PI*forehead)**1.6;
+    work.wrist.x+=.040*arc;
+    work.wrist.z+=.154*arc;
   }
 
   // Preserve the seated contact points between gestures.
@@ -725,7 +729,8 @@ function applyBody(actor, posture, pose, head, glanceYaw, time, seed, stance, pr
     head[1] + headPose[1] + .55 * glanceYaw - .030 * counterTurn, head[2] + .69 * headPose[2], work);
   for (const side of sides) {
     const sign = side === 'L' ? 1 : -1;
-    rotateJoint(joints['Shoulder_' + side], 0, .006 * breathing, sign * (.013 * breathing + shrug), work);
+    const forwardShoulder = side === 'R' ? lerp(priorPose?.rightShoulderYaw ?? 0, pose.rightShoulderYaw ?? 0, blend) : 0;
+    rotateJoint(joints['Shoulder_' + side], 0, .006 * breathing + forwardShoulder, sign * (.013 * breathing + shrug), work);
     poseArm(actor.arms[side], pose[side], actor, stance?.[side], priorPose?.[side], blend);
   }
 }
@@ -735,9 +740,9 @@ export function animateActor(actor, id, shot, time, voice, seed, scene = 'warkop
   const { focal, seconds, phase, gesture, pose, preset, head } = shotMotion(shot, id, resting, time);
   const speaking = focal && Boolean(shot.text.trim());
   const withPhone = scene === 'trotoar_malam' && id === 'arif';
-  const templeCut = withPhone && (gesture === 'stop_facepalm'
+  const facepalmCut = withPhone && (gesture === 'stop_facepalm'
     || previousShot?.bodyGesture === 'stop_facepalm'&&previousShot.speaker===id);
-  const cutTime = templeCut ? .62 : withPhone ? .27 : .12;
+  const cutTime = facepalmCut ? .70 : withPhone ? .27 : .12;
   const blendWindow = shot && Math.min(cutTime, (shot.end - shot.start) * .5);
   const blend = shot && previousShot?.end === shot.start ? smooth(seconds, 0, blendWindow) : 1;
   // A shot cut blends only motion targets. Voice and gait still sample the current frame.

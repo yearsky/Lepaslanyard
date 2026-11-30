@@ -182,18 +182,23 @@ function foodStalls(root,bloom){
     blending:THREE.AdditiveBlending,...offset});
   const styles=[
     {name:'Nasi Goreng',roof:0xd59467,cloth:['#c77b46','#854c43'],wood:0x916048,
-      sign:stallSign('NASI GORENG','MASAK DADAKAN  •  TELUR & AYAM',['#6f2f24','#d79756'])},
+      sign:stallSign('NASI GORENG','MASAK DADAKAN  •  TELUR & AYAM',['#6f2f24','#d79756']),
+      corner:stallSign('NASI GORENG','PANAS  •  DADAKAN',['#934124','#f3b567']), lantern:0xffbd73},
     {name:'Martabak',roof:0xa5b4c9,cloth:['#41678f','#305677'],wood:0x586b6d,
-      sign:stallSign('MARTABAK','MANIS  •  TELUR',['#224e72','#d0a75b'])},
+      sign:stallSign('MARTABAK','MANIS  •  TELUR',['#224e72','#d0a75b']),
+      corner:stallSign('MARTABAK','MANIS  •  TELUR',['#2c5973','#f1b971']),lantern:0xffcc91},
   ];
   const units=[];
+  const elevatedCanopies=new Set([0,1,10,11]);
   const footprints=[
-    [2.095,-4.8,0],[2.16,-8.05,1],[2.02,-13.08,1],[2.12,-15.22,0],
-    [2.10,4.38,0],[2.03,6.60,1],[2.08,-20.05,0],[2.12,-22.25,1],
+    [1.79,-4.8,0],[1.84,-8.05,1],[2.02,-13.08,1],[2.12,-15.22,0],
+    [1.80,4.38,0],[1.84,6.60,1],[2.08,-20.05,0],[2.12,-22.25,1],
     [1.925,18.30,1],[2.04,20.70,0],
+    [1.84,8.85,1],[1.78,11.46,0],[1.91,13.72,1],[1.81,-.95,0],
   ];
   for(const [index,[x,phase,styleIndex]] of footprints.entries()){
     const style=styles[styleIndex];
+    const roofLift=elevatedCanopies.has(index)?1.085:0;
     const unit=new THREE.Group();
     unit.name='Warm '+style.name+' Street Food Stall '+(index+1);
     root.add(unit);
@@ -201,7 +206,10 @@ function foodStalls(root,bloom){
     unit.add(staticSet);
     const cabin=lit(style.wood,.72);
     const accent=flat(0xffffff,{map:style.sign,toneMapped:false});
-    const cloth=lit(style.roof,.90,{map:canvasTarp(...style.cloth),side:THREE.DoubleSide});
+    const cloth=lit(style.roof,.90,{
+      map:canvasTarp(...style.cloth),side:THREE.DoubleSide,
+      emissive:roofLift?(styleIndex===0?0xb66132:0x405c7c):0x000000,emissiveIntensity:.45,
+    });
     const front=-.382,d=1.34;
     box(staticSet,cabin,.68,.595,d,-.012,.566,0);
     box(staticSet,iron,.705,.054,1.379,-.013,.271,0);
@@ -211,24 +219,50 @@ function foodStalls(root,bloom){
     const broad=panel(staticSet,accent,1.197,.262,front-.026,.614,.006);
     broad.rotation.y=-Math.PI/2;
     panel(staticSet,accent,.686,.146,-.04,1.713,.818);
-    const header=panel(staticSet,accent,1.408,.180,-.746,1.744,0);
+    const header=panel(staticSet,accent,1.408,.180,-.746,1.744+roofLift,0);
     header.rotation.y=-Math.PI/2;
+
+    // A warm endcap faces the approaching camera while the larger menu faces the aisle.
+    const cornerLight=flat(style.lantern,{toneMapped:false});
+    box(staticSet,iron,.567,.231,.041,-.505,1.464,.729);
+    box(staticSet,cornerLight,.558,.022,.021,-.505,1.576,.758);
+    box(staticSet,cornerLight,.558,.022,.021,-.505,1.352,.758);
+    box(staticSet,cornerLight,.013,.211,.021,-.779,1.464,.758);
+    box(staticSet,cornerLight,.013,.211,.021,-.231,1.464,.758);
+    const corner=panel(staticSet,flat(0xffffff,{map:style.corner,toneMapped:false}),.531,.199,-.505,1.464,.773);
+    corner.name=styleIndex===0?'Amber Cart Corner Sign':'Blue Cart Corner Sign';
+    rod(staticSet,iron,[-.640,1.313,.53],[-.640,1.469,.714],.008);
+    halo(unit,bloom,style.lantern,-.723,1.557,.795,.236,.64);
+    if(roofLift){
+      const signY=1.666+roofLift;
+      box(staticSet,iron,.785,.249,.045,-.421,signY,.809);
+      box(staticSet,cornerLight,.781,.244,.019,-.421,signY,.835);
+      const hangingMenu=panel(staticSet,accent,.733,.197,-.421,signY,.847);
+      hangingMenu.name=styleIndex===0?'Glowing Nasi Goreng Canopy Sign':'Glowing Martabak Canopy Sign';
+      for(const hangerX of [-.66,-.18]){
+        rod(staticSet,metal,[hangerX,signY+.119,.809],[hangerX,1.861+roofLift,.809],.008);
+      }
+      const hem=flat(styleIndex===0?0xdc813f:0x597fa4,{toneMapped:false});
+      box(staticSet,hem,1.474,.033,.016,-.09,1.788+roofLift,.834);
+      box(staticSet,cornerLight,.888,.018,.018,-.367,1.822+roofLift,.835);
+      halo(unit,bloom,style.lantern,-.716,1.8+roofLift,.854,.355,.64);
+    }
     for(const z of [-.564,.551]){
       cylinder(staticSet,rubber,.219,.219,.064,front-.077,.235,z,18).rotation.z=Math.PI/2;
       cylinder(staticSet,metal,.135,.135,.071,front-.079,.235,z,16).rotation.z=Math.PI/2;
       cylinder(staticSet,steel,.052,.052,.083,front-.079,.235,z,12).rotation.z=Math.PI/2;
-      cylinder(staticSet,metal,.019,.019,1.17,-.656,1.300,z,8);
-      cylinder(staticSet,metal,.021,.021,1.02,.550,1.344,z,8);
-      rod(staticSet,metal,[-.656,1.789,z],[.55,1.845,z],.014);
-      rod(staticSet,metal,[-.658,1.425,z],[-.489,1.785,z],.010);
+      cylinder(staticSet,metal,.019,.019,1.17+roofLift,-.656,1.300+roofLift*.5,z,8);
+      cylinder(staticSet,metal,.021,.021,1.02+roofLift,.550,1.344+roofLift*.5,z,8);
+      rod(staticSet,metal,[-.656,1.789+roofLift,z],[.55,1.845+roofLift,z],.014);
+      rod(staticSet,metal,[-.658,1.425+roofLift,z],[-.489,1.785+roofLift,z],.010);
     }
-    rod(staticSet,metal,[-.660,1.791,-.764],[-.660,1.791,.764],.016);
-    rod(staticSet,metal,[.557,1.828,-.755],[.557,1.828,.755],.016);
-    const roof=mesh(unit,tarpGeometry(),cloth,0,0,0,'Folded Terpal Roof');
-    const facadeMat=lit(style.roof,.87,{side:THREE.DoubleSide});
-    const frontLapel=panel(staticSet,facadeMat,1.60,.085,-.841,1.770,0);
+    rod(staticSet,metal,[-.660,1.791+roofLift,-.764],[-.660,1.791+roofLift,.764],.016);
+    rod(staticSet,metal,[.557,1.828+roofLift,-.755],[.557,1.828+roofLift,.755],.016);
+    const roof=mesh(unit,tarpGeometry(),cloth,0,roofLift,0,'Folded Terpal Roof');
+    const facadeMat=lit(style.roof,.87,{side:THREE.DoubleSide,emissive:cloth.emissive,emissiveIntensity:.45});
+    const frontLapel=panel(staticSet,facadeMat,1.60,.085,-.841,1.770+roofLift,0);
     frontLapel.rotation.y=-Math.PI/2;
-    const zLapel=panel(staticSet,facadeMat,1.53,.085,-.095,1.798,.811);
+    const zLapel=panel(staticSet,facadeMat,1.53,.085,-.095,1.798+roofLift,.811);
     zLapel.rotation.x=.02;
 
     cylinder(staticSet,wok,.157,.095,.060,-.291,.947,-.295,20);
@@ -261,7 +295,7 @@ function foodStalls(root,bloom){
     rod(stir,steel,[-.236,-.135,.052],[-.332,-.173,.070],.009);
 
     for(const z of [-.419,.435]){
-      cylinder(staticSet,iron,.012,.012,.096,-.583,1.773,z,8);
+      cylinder(staticSet,iron,.012,.012,.096+roofLift,-.583,1.773+roofLift*.5,z,8);
       oval(staticSet,pale,-.583,1.712,z,.035,.049,.036);
       halo(unit,bloom,0xffae57,-.589,1.713,z,.315,.76);
     }
@@ -404,6 +438,57 @@ function crossing(root,bloom){
   };
 }
 
+function approachPosts(root,bloom){
+  const steel=lit(0x7d8790,.56,{metalness:.27});
+  const footing=lit(0x5e6971,.81);
+  const panelCase=lit(0x374857,.51,{metalness:.21});
+  const amber=flat(0xffcf93,{toneMapped:false});
+  const arrowMap=tex(256,300,(ctx,w,h)=>{
+    const plate=ctx.createLinearGradient(0,0,0,h);
+    plate.addColorStop(0,'#496574');
+    plate.addColorStop(.47,'#405461');
+    plate.addColorStop(1,'#364450');
+    ctx.fillStyle=plate;ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='#f7c68a';ctx.lineWidth=8;ctx.strokeRect(11,11,w-22,h-22);
+    ctx.shadowColor='#ffbf86';ctx.shadowBlur=9;
+    ctx.fillStyle='#fff1d2';ctx.textAlign='center';ctx.font='900 88px sans-serif';
+    ctx.fillText('JPO',w/2,104);
+    ctx.font='750 30px sans-serif';ctx.fillText('NAIK',w/2,154);
+    ctx.strokeStyle='#ffdfaa';ctx.lineWidth=12;ctx.lineJoin='round';ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(78,218);ctx.lineTo(172,218);
+    ctx.moveTo(141,184);ctx.lineTo(176,218);ctx.lineTo(141,250);ctx.stroke();
+  });
+  const graphic=flat(0xffffff,{map:arrowMap,toneMapped:false});
+  const pool=flat(0xe7a45a,{
+    map:bloom,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,...offset,
+  });
+  const posts=[];
+  for(const [index,phase] of [-6.36,-2.34,10.38,15.92].entries()){
+    const unit=new THREE.Group();
+    unit.name='Lit JPO Approach Post '+(index+1);
+    root.add(unit);
+    box(unit,footing,.195,.076,.189,0,.037,0);
+    box(unit,panelCase,.108,.177,.101,0,.139,0);
+    box(unit,steel,.064,3.88,.074,0,1.94,0);
+    box(unit,panelCase,.100,.061,.103,0,3.859,0);
+    box(unit,panelCase,.345,.502,.099,0,3.612,.041);
+    panel(unit,graphic,.305,.448,0,3.612,.102).name='Glowing JPO Wayfinding Face';
+    box(unit,amber,.338,.018,.032,0,3.850,.095);
+    halo(unit,bloom,0xffc787,0,3.842,.124,.274,.72);
+    box(unit,amber,.021,.457,.014,0,3.055,.045);
+    ground(unit,pool,.77,1.28,-.149,.006,.124);
+    batch(unit);
+    posts.push({unit,phase});
+  }
+  return function updatePosts(distance){
+    for(const {unit,phase} of posts){
+      const z=wrap(phase-distance,-46.24,13.16);
+      unit.position.set(1.21,0,z);
+      unit.visible=z<7.4&&z>-42;
+    }
+  };
+}
+
 function wetRoad(root,bloom,reflection){
   const shape=tex(176,224,(ctx,w,h)=>{
     ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
@@ -542,11 +627,13 @@ export function createNightSidewalk(reflection=null){
   const bloom=haloMap();
   const updateStalls=foodStalls(root,bloom);
   const updateCrossing=crossing(root,bloom);
+  const updatePosts=approachPosts(root,bloom);
   const updatePuddles=wetRoad(root,bloom,reflection);
   const updateTraffic=ojolTraffic(root,bloom);
   function update(time,distance=time*PACE){
     updateStalls(time,distance);
     updateCrossing(time,distance);
+    updatePosts(distance);
     updatePuddles(time,distance);
     updateTraffic(time,distance);
   }

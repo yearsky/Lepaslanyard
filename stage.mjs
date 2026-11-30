@@ -1221,12 +1221,12 @@ export async function createStage() {
     cam_wide:{p:[.438,1.36,3.86],target:[-.084,.842,-.13],fov:49.5},
   };
   const nightSidewalkAngles={
-    cam_arif:{p:[-.34,1.49,2.28],target:[-.60,1.293,.09],fov:38.5},
+    cam_arif:{p:[-.94,1.49,2.44],target:[-.47,1.31,.09],fov:42},
     cam_bima:{p:[.51,1.54,2.34],target:[.60,1.35,-.055],fov:39.5},
     cam_damar:{p:[-.17,1.57,2.28],target:[.055,1.34,-.24],fov:39},
     cam_wide:{p:[.54,1.55,4.68],target:[.12,1.02,-.27],fov:50.5},
   };
-  const facepalmChatAngle={p:[-.38,1.50,2.96],target:[-.70,1.57,.09],fov:52};
+  const facepalmChatAngle={p:[-.91,1.45,2.92],target:[-.47,1.43,.09],fov:51};
   const terraceArif=minimarketSeating.arif;
   const terraceBima=minimarketSeating.bima;
   const terraceDamar=minimarketSeating.damar;
@@ -1420,9 +1420,12 @@ export async function createStage() {
     const presets=Object.hasOwn(cameraPresets,sceneName)?cameraPresets[sceneName]:angles;
     const cameraName=Object.hasOwn(presets,requested)?requested:'cam_wide';
     const actorGesture=cameraName==='cam_arif'&&shot?.speaker==='arif'?shot.bodyGesture:undefined;
-    // Leave room above the face and the raised phone for the three-message card.
+    // Keep the raised left hand and the phone at waist level in the same shot.
     const facepalmChat=sceneName==='trotoar_malam'&&actorGesture==='stop_facepalm'&&shot.phoneChat;
     const angle=facepalmChat?facepalmChatAngle:presets[cameraName];
+    // Frame the chat above the cast for the whole shot so the overlay never moves the camera mid-cut.
+    const nightChat=sceneName==='trotoar_malam'&&shot?.phoneChat&&cameraName===shot.camera;
+    const chatHeadroom=nightChat&&!facepalmChat?({cam_arif:.225,cam_damar:.19}[cameraName]??0):0;
     const elapsed=shot?shotTime-shot.start:0;
     const duration=shot?shot.end-shot.start:1;
     const effect=(selectedCamera&&selectedCamera!==shot?.camera)?'none':shot?.cameraEffect??'none';
@@ -1442,7 +1445,7 @@ export async function createStage() {
     return {
       name:cameraName,
       position:[angle.p[0]+side,angle.p[1]+rise,angle.p[2]],
-      target:[angle.target[0]+side*.30+handRoom,angle.target[1]+rise*.29+punch*.048,angle.target[2]],
+      target:[angle.target[0]+side*.30+handRoom,angle.target[1]+chatHeadroom+rise*.29+punch*.048,angle.target[2]],
       roll:shake*.012*Math.sin((elapsed-start)*68),
       fov:angle.fov+(quotes?10.5:explain?3.0:0),
       zoom:1+push+punch*.28,
