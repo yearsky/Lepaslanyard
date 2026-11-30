@@ -1,4 +1,4 @@
-import { clamp, getSfxStart } from './episode.mjs';
+import { clamp, getShotScene, getSfxStart } from './episode.mjs';
 
 const soundRate=32000;
 const tau=2*Math.PI;
@@ -414,14 +414,22 @@ export function makeNightSound() {
       const custom=name==='laugh_chuckle'?laughBuffer:undefined;
       play(name,at,custom?.duration ? .74 : effects[name].level,{until,buffer:custom});
     }
+    const defaultScene=getShotScene(episode,null);
     let previousCamera='cam_wide';
+    let previousScene=defaultScene;
     let previousEnd=0;
     for(const shot of episode.shots){
-      if(shot.start>previousEnd && previousCamera!=='cam_wide'){
-        play('whoosh',previousEnd,effects.whoosh.level);
+      if(shot.start>previousEnd){
+        if(previousCamera!=='cam_wide'||previousScene!==defaultScene){
+          play('whoosh',previousEnd,effects.whoosh.level);
+        }
         previousCamera='cam_wide';
+        previousScene=defaultScene;
       }
-      if(shot.start>0 && shot.camera!==previousCamera && shot.cameraEffect!=='pull_back'){
+      const shotScene=getShotScene(episode,shot);
+      const hasAuthoredWhoosh=shot.sfx==='whoosh'||shot.sfxCues?.some(cue=>cue.name==='whoosh'&&cue.at===0);
+      const isCut=shot.camera!==previousCamera||shotScene!==previousScene;
+      if(shot.start>0&&isCut&&shot.cameraEffect!=='pull_back'&&!hasAuthoredWhoosh){
         play('whoosh',shot.start,effects.whoosh.level);
       }
       const accent=shot.sfx??(shot.cameraEffect==='punch_zoom'?'pop_accent':'none');
@@ -441,9 +449,12 @@ export function makeNightSound() {
         }
       }
       previousCamera=shot.camera;
+      previousScene=shotScene;
       previousEnd=shot.end;
     }
-    if(previousEnd<episode.duration && previousCamera!=='cam_wide') play('whoosh',previousEnd,effects.whoosh.level);
+    if(previousEnd<episode.duration&&(previousCamera!=='cam_wide'||previousScene!==defaultScene)){
+      play('whoosh',previousEnd,effects.whoosh.level);
+    }
   }
 
   return { prepare,schedule,musicBuffer };

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-function drizzle(uniforms) {
-  const count=480;
+function drizzle(uniforms,indoor) {
+  const count=indoor?168:480;
   const positions=[],uv=[],detail=[],triangles=[];
   let seed=3187;
   const random=()=>{
@@ -9,7 +9,8 @@ function drizzle(uniforms) {
     return seed/4294967296;
   };
   for(let i=0;i<count;i++){
-    const x=-3.34+7.18*random(), z=-1.10-4.46*random();
+    const x=indoor?-1.75+3.50*random():-3.34+7.18*random();
+    const z=indoor?-.69-1.45*random():-1.10-4.46*random();
     const drop=[random(),.42+.41*random(),.029+.108*random(),.35+.65*random()];
     const corner=i*4;
     positions.push(x,0,z,x,0,z,x,0,z,x,0,z);
@@ -32,7 +33,7 @@ function drizzle(uniforms) {
       void main(){
         float fall=fract(drop.x+effectTime*drop.y);
         vec3 p=position;
-        p.y=3.09-fall*3.15+uv.y*drop.z;
+        p.y=${indoor?'2.53-fall*2.61':'3.09-fall*3.15'}+uv.y*drop.z;
         p.x+=.26*fall-uv.y*drop.z*.20+(uv.x-.5)*(.004+.006*drop.w);
         rainUV=uv;
         glint=drop.w*smoothstep(0.,.085,fall)*(1.-smoothstep(.91,1.,fall));
@@ -55,7 +56,7 @@ function drizzle(uniforms) {
   return rain;
 }
 
-function mist(uniforms) {
+function mist(uniforms,indoor) {
   const material=new THREE.ShaderMaterial({
     uniforms,transparent:true,depthWrite:false,toneMapped:false,
     vertexShader:`
@@ -79,29 +80,32 @@ function mist(uniforms) {
         #include <colorspace_fragment>
       }`,
   });
-  const haze=new THREE.Mesh(new THREE.PlaneGeometry(7.2,3.72),material);
+  const haze=new THREE.Mesh(new THREE.PlaneGeometry(indoor?3.56:7.2,indoor?2.55:3.72),material);
   haze.name='Kabut Biru Sorot Sendu';
-  haze.position.set(-.84,1.37,-2.35);
+  haze.position.set(indoor?0:-.84,indoor?1.26:1.37,indoor?-1.91:-2.35);
   return haze;
 }
 
-export function createSadSpotlight(scene,warkop,arif,{hemi,warm,fill,rimLight}){
+export function createSadSpotlight(scene,set,subject,{hemi,warm,fill,rimLight},indoor=false){
   const uniforms={effectTime:{value:0},mood:{value:0}};
   const group=new THREE.Group();
-  group.name='Sorot Sendu Arif';
+  group.name=indoor?'Sorot Sendu Bima':'Sorot Sendu Arif';
+  const originX=indoor?subject.x:0;
+  group.position.x=originX;
   group.visible=false;
-  group.add(mist(uniforms),drizzle(uniforms));
+  group.add(mist(uniforms,indoor),drizzle(uniforms,indoor));
   const spot=new THREE.SpotLight(0xc4dcff,0,6,.37,.73,2);
-  spot.name='Sorot Biru Atas Arif';
-  spot.position.set(arif.x+.055,2.69,arif.z+1.06);
-  spot.target.position.set(arif.x+.034,1.29,arif.z+.082);
+  spot.name=indoor?'Sorot Biru Atas Bima':'Sorot Biru Atas Arif';
+  const localX=subject.x-originX;
+  spot.position.set(localX+.055,2.69,subject.z+1.06);
+  spot.target.position.set(localX+.034,1.29,subject.z+.082);
   group.add(spot,spot.target);
   scene.add(group);
 
   const practicals=[];
   const flats=new Map();
   const halos=new Map();
-  warkop.traverse(object=>{
+  set.traverse(object=>{
     if(object.isLight) practicals.push([object,object.intensity]);
     const m=object.material;
     if(m?.isMeshBasicMaterial&&!flats.has(m)) flats.set(m,m.color.clone());
@@ -112,7 +116,7 @@ export function createSadSpotlight(scene,warkop,arif,{hemi,warm,fill,rimLight}){
     [hemi,'color',0x9ab8f6],[hemi,'groundColor',0x404d6b],
     [fill,'color',0x9dc9ff],[rimLight,'color',0x87afe8],
   ].map(([object,property,color])=>({object,property,cool:new THREE.Color(color),original:new THREE.Color()}));
-  const lights=[[hemi,.49],[warm,.15],[fill,.45],[rimLight,.85]]
+  const lights=[[hemi,.49],[warm,.15],[fill,indoor?.32:.45],[rimLight,indoor?.47:.85]]
     .map(([light,end])=>({light,end,original:0}));
   let wasActive=false;
   let fogDensity;
@@ -133,14 +137,14 @@ export function createSadSpotlight(scene,warkop,arif,{hemi,warm,fill,rimLight}){
     for(const [light,intensity] of practicals) light.intensity=intensity*(1-practicalFade*amount);
     for(const [material,color] of flats) material.color.copy(color).multiplyScalar(1-.88*amount);
     for(const [material,opacity] of halos) material.opacity=opacity*(1-.95*amount);
-    scene.fog.density=THREE.MathUtils.lerp(fogDensity,.151,amount);
+    scene.fog.density=THREE.MathUtils.lerp(fogDensity,indoor?.095:.151,amount);
 
     wasActive=amount>0;
     group.visible=wasActive;
-    spot.position.y=wallet?2.51:2.69;
-    spot.position.z=arif.z+(wallet?1.16:1.06);
-    spot.intensity=(wallet?9.4:8.6)*amount;
-    uniforms.mood.value=amount;
+    spot.position.y=indoor?2.46:wallet?2.51:2.69;
+    spot.position.z=subject.z+(wallet?1.16:1.06);
+    spot.intensity=(indoor?8.70:wallet?9.4:8.6)*amount;
+    uniforms.mood.value=amount*(indoor?.82:1);
     uniforms.effectTime.value=time;
   };
 }

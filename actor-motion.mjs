@@ -166,13 +166,16 @@ const bodyPoses = {
       },
     };
   },
-  sad_slump(_phase, seconds, _id, shot) {
+  sad_slump(_phase, seconds, id, shot, scene) {
     const hit = seconds - getSadReactionStart(shot);
     const entered = smooth(seconds, 0, .58);
     const blank = smooth(hit, 0, 1.55);
     const inhale = envelope(hit, .03, .72, .86, 1.60);
     const drop = smooth(hit, .86, 1.66);
     const shake = (1 - smooth(hit, -.10, 1.18)) * Math.sin(2 * Math.PI * 1.05 * seconds) * entered;
+    const leftWrist = id === 'bima'
+      ? (scene === 'kos_bima' ? [.216, .751, .322] : [.012, .754, .348])
+      : [.207, .754, .195];
     return {
       spine: [.110 * entered - .023 * inhale + .043 * drop, .018 * entered, .027 * entered],
       chest: [.062 * entered - .045 * inhale + .037 * drop, .011 * shake, .013 * entered],
@@ -182,12 +185,18 @@ const bodyPoses = {
       sadEyes: { down: lerp(.77, .035, blank), innerBrow: .115 * (1 - .25 * blank) },
       handsAtTable: true,
       L: {
-        raised: [.207, .754, .195], raiseWeight: 1, direction: [.12, -.044, .992],
+        raised: leftWrist, raiseWeight: 1, direction: [.12, -.044, .992],
         directionWeight: 1, roll: .013, curl: [.043, .050, .050, .065, .060],
         tableRest: true,
+        elbow: id==='bima' ? [.41,.995,.068] : undefined,
       },
       R: {
-        phone: { mode: 'tableRead', target: [-.129, .841 - .026 * drop, .314], amount: 1, seated: true },
+        phone: {
+          mode: 'tableRead',
+          target: id === 'bima' ? [-.162, .855 - .020 * drop, .326] : [-.129, .841 - .026 * drop, .314],
+          amount: 1, seated: true,
+        },
+        elbow: id==='bima' ? [-.35,1.04,.055] : undefined,
         curl: [.52, .70, .74, .69, .43],
       },
     };
@@ -251,7 +260,7 @@ function setupLeg(bones, side, worldToModel, modelRotationInverse) {
   const ankle = modelPosition(foot, worldToModel);
   return {
     thigh, shin, foot,
-    thighCenter, ankle,
+    thighCenter, knee, ankle,
     upperLength: thighCenter.distanceTo(knee),
     lowerLength: knee.distanceTo(ankle),
     thighRest: thigh.quaternion.clone(),
@@ -485,6 +494,10 @@ function poseArm(arm, move, actor, stance, priorMove, blend) {
   const moving = stance ? 1 : smooth(work.wrist.distanceTo(arm.wristRest), .006, .065);
   if (stance) work.pole.fromArray(stance.pole);
   else work.pole.copy(arm.elbowRest);
+  if(move?.elbow || priorMove?.elbow){
+    const rest=work.pole.toArray();
+    work.pole.fromArray(blendAxes(priorMove?.elbow??rest,move?.elbow??rest,blend));
+  }
   bendLimb(arm.upper, arm.forearm, arm.hand, arm.humerus, arm.ulna, actor, .026 * moving);
   orientInModel(arm.hand, work.palm, work);
   arm.fingers.forEach((finger, index) => {
@@ -564,12 +577,12 @@ function softMin(a, b, width) {
   return Math.min(a, b) - overlap * overlap / (4 * width);
 }
 
-function plantLegs(actor, feet, hipY, sway, pitch, yaw, tilt) {
+function plantLegs(actor, feet, hipY, sway, pitch, yaw, tilt, seat = 0) {
   actor.legsRetargeted = true;
   refreshModelSpace(actor);
   const { work, joints } = actor;
   const lift = hipY - actor.hipsCenter.y;
-  work.translation.set(sway, lift, -.009).applyQuaternion(actor.hipsModelToParent).divideScalar(actor.hipsParentScale);
+  work.translation.set(sway, lift, -.009 * (1 - seat)).applyQuaternion(actor.hipsModelToParent).divideScalar(actor.hipsParentScale);
   joints.Hips.bone.position.copy(actor.hipsRestPosition).add(work.translation);
   rotateJoint(joints.Hips, pitch, yaw, tilt, work);
 
@@ -581,6 +594,7 @@ function plantLegs(actor, feet, hipY, sway, pitch, yaw, tilt) {
     leg.shin.quaternion.copy(leg.shinRest);
     work.wrist.set(foot.x, foot.height, foot.z);
     work.pole.set(sign * .145, hipY - .31, .65);
+    if(seat) work.pole.lerp(leg.knee, seat);
     bendLimb(leg.thigh, leg.shin, leg.foot, leg.upperLength, leg.lowerLength, actor);
     work.euler.set(foot.pitch, foot.yaw ?? sign * .079, 0, 'YXZ');
     work.turn.setFromEuler(work.euler).multiply(leg.footModelRest);
@@ -601,21 +615,48 @@ function settlingFoot(foot, leg, sign, blend){
   };
 }
 
-export function walkCycle(actor, id, time, amplitude = 1) {
+function prepareLanding(feet, actor, amplitude, turn, seat) {
+  const turnStep = Math.sin(Math.PI * turn);
+  const forwardPlant = Math.max(smooth(turn, .55, 1) * (1 - amplitude), smooth(seat, 0, .42));
+  for(const side of sides){
+    const sign = side === 'L' ? 1 : -1;
+    const leg = actor.legs[side];
+    const foot = feet[side];
+    const toePivot = sign * .079 * (1 - forwardPlant);
+    const pitch = foot.pitch * (1 - forwardPlant);
+    const swingHeight = Math.max(0, foot.height - leg.ankle.y - (outsoleHeight(foot.pitch) - .09152));
+    const height = leg.ankle.y + (outsoleHeight(pitch) - .09152)
+      + swingHeight * (1 - forwardPlant) + (side === 'R' ? .025 * turnStep * (1 - seat) : 0);
+    feet[side]={
+      x: lerp(foot.x,leg.ankle.x,forwardPlant),
+      z: lerp(foot.z,leg.ankle.z,forwardPlant),
+      height,
+      pitch,
+      yaw: toePivot - .09 * turnStep * (1 - seat),
+    };
+  }
+}
+
+export function walkCycle(actor, id, time, amplitude = 1, landing) {
   const profile = gait[id];
   const cycle = time / profile.period + profile.offset;
   const phase = cycle - Math.floor(cycle);
   const angle = phase * 2 * Math.PI;
-  const sway = .021 * Math.sin(angle) * amplitude;
-  const twist = Math.cos(angle) * amplitude;
+  const seat = landing?.seat ?? 0;
+  const turn = landing?.turn ?? 0;
+  const sway = .021 * Math.sin(angle) * amplitude * (1 - seat);
+  const twist = Math.cos(angle) * amplitude * (1 - seat);
   const feet = {
     L: strideFoot(phase, profile, 1, actor.legs.L),
     R: strideFoot((phase + .5) % 1, profile, -1, actor.legs.R),
   };
+  if(amplitude<1){
+    for(const side of sides) feet[side]=settlingFoot(feet[side],actor.legs[side],side==='L'?1:-1,amplitude);
+  }
+  if(landing) prepareLanding(feet, actor, amplitude, turn, seat);
   let hipY = .745;
   for (const side of sides) {
     const leg = actor.legs[side];
-    if(amplitude<1) feet[side] = settlingFoot(feet[side], leg, side==='L'?1:-1, amplitude);
     const foot = feet[side];
     const reach = leg.upperLength + leg.lowerLength;
     const horizontal = Math.hypot(foot.x - leg.thighCenter.x - sway, foot.z - leg.thighCenter.z);
@@ -627,7 +668,8 @@ export function walkCycle(actor, id, time, amplitude = 1) {
     hipY = softMin(softMin(hipY, limit, .010), preferred, .010);
   }
 
-  const lift = plantLegs(actor, feet, hipY, sway, .013, -.047 * twist, .029 * Math.sin(angle) * amplitude);
+  if(seat) hipY=lerp(hipY,actor.hipsCenter.y,seat);
+  const lift = plantLegs(actor, feet, hipY, sway, .013 * (1-seat), -.047 * twist, .029 * Math.sin(angle) * amplitude * (1-seat),seat);
 
   // Walkers share the ground speed but each advances at their own cadence.
   const arm = (arm, sign) => {
@@ -635,17 +677,25 @@ export function walkCycle(actor, id, time, amplitude = 1) {
     const swingLift = profile.swing * twist ** 2 * .15;
     const shoulder = .984 + lift;
     const length = arm.humerus + arm.ulna;
+    const wrist = [sign * .248 + sway * .51, shoulder - length + .035 + swingLift, swing + .024];
+    const pole = [sign * .325, shoulder - .23, -.195];
+    const direction = [sign * -.071, -.98, .15 + swing];
+    const curl = [.14, .21, .26, .31, .22];
     return {
       lift,
-      wrist: [sign * .248 + sway * .51, shoulder - length + .035 + swingLift, swing + .024],
-      pole: [sign * .325, shoulder - .23, -.195],
-      direction: [sign * -.071, -.98, .15 + swing],
-      roll: sign * .7,
-      curl: [.14, .21, .26, .31, .22],
+      wrist: seat ? blendAxes(wrist,arm.wristRest.toArray(),seat) : wrist,
+      pole: seat ? blendAxes(pole,arm.elbowRest.toArray(),seat) : pole,
+      direction: seat ? blendAxes(direction,arm.palmDirection.toArray(),seat) : direction,
+      roll: sign * .7 * (1-seat),
+      curl: seat ? curl.map(v=>v*(1-seat)) : curl,
     };
   };
   const leanProfile = amplitude===1?profile:{...profile,lean:lerp(.013,profile.lean,amplitude)};
-  return { profile:leanProfile, twist, L: arm(actor.arms.L, 1), R: arm(actor.arms.R, -1) };
+  const landingProfile = seat?{
+    ...leanProfile,
+    lean: lerp(leanProfile.lean,seatedPostures[id].lean,seat) + .126 * pulse(seat,.46,.46),
+  }:leanProfile;
+  return { profile:landingProfile, twist, L: arm(actor.arms.L, 1), R: arm(actor.arms.R, -1) };
 }
 
 function nighttimeWalk(actor, id, sceneTime, walkState){
@@ -729,8 +779,32 @@ function shotMotion(shot, id, resting, time, scene) {
   const seconds = shot ? Math.max(0, time - shot.start) : 0;
   const phase = shot ? clamp(seconds / (shot.end - shot.start)) : 0;
   const requested = shot?.reactionGestures?.[id] ?? (focal ? shot.bodyGesture : null);
-  const gesture = requested === 'sad_slump' && scene !== 'warkop' ? 'tired_explain' : requested;
-  const pose = bodyPoses[gesture]?.(phase, seconds, id, shot) ?? {};
+  const seatedRoom = scene === 'warkop' || scene === 'kos_bima' && id === 'bima';
+  const gesture = requested === 'sad_slump' && !seatedRoom ? 'tired_explain' : requested;
+  const pose = bodyPoses[gesture]?.(phase, seconds, id, shot, scene) ?? {};
+  if(scene === 'warkop' && id === 'bima' && shot?.entrance?.actor === id){
+    const progress=clamp((seconds-shot.entrance.at)/shot.entrance.duration);
+    const brace=smooth(progress,.47,.74);
+    pose.head=[.111,-.035,.028];
+    pose.spine=[.032,.006,.015];
+    pose.R={
+      raised:[-.138,.793,.211],raiseWeight:brace,
+      direction:[-.12,-.14,.98],directionWeight:brace,
+      elbow:blendAxes([-.32,.93,-.13],[-.35,1.04,.055],brace),
+      curl:[.08,.12,.17,.22,.12],
+    };
+  }
+  if(scene === 'kos_bima' && id === 'bima' && gesture === 'eager_lean'){
+    // The free hand can react to the app while the right hand keeps reading it.
+    pose.handsAtTable=true;
+    pose.phoneReadEyes=.43;
+    pose.L.elbow=[.41,.995,.068];
+    pose.R={
+      phone: { mode: 'tableRead', target: [-.150, .862, .316], amount: 1, seated: true },
+      elbow: [-.35,1.04,.055],
+      curl: [.52, .70, .74, .69, .43],
+    };
+  }
   const preset = shot?.reactions?.[id] ?? (focal ? shot.expression : resting);
   const head = focal ? (headBeats[shot.headMotion] ?? headBeats.still)(phase) : neutral;
   return { focal, seconds, phase, gesture, pose, preset, head };
@@ -797,14 +871,16 @@ function tiltSadBrows(actor, amount){
   }
 }
 
-export function animateActor(actor, id, shot, time, voice, seed, scene = 'warkop', sceneTime = time, previousShot, walkState) {
+export function animateActor(actor, id, shot, time, voice, seed, scene = 'warkop', sceneTime = time, previousShot, walkState, arrival) {
   const { resting, x } = actor.config;
   const { focal, seconds, phase, gesture, pose, preset, head } = shotMotion(shot, id, resting, time, scene);
   const speaking = focal && Boolean(shot.text.trim());
   const withPhone = scene === 'trotoar_malam' && id === 'arif';
   const facepalmCut = withPhone && (gesture === 'stop_facepalm'
     || previousShot?.bodyGesture === 'stop_facepalm'&&previousShot.speaker===id);
-  const sadCut = scene === 'warkop' && id === 'arif'
+  const sadActor = scene === 'warkop' && (id === 'arif' || id === 'bima')
+    || scene === 'kos_bima' && id === 'bima';
+  const sadCut = sadActor
     && (gesture === 'sad_slump' || previousShot?.bodyGesture === 'sad_slump'&&previousShot.speaker===id);
   const cutTime = sadCut ? .45 : facepalmCut ? .70 : withPhone ? .27 : .12;
   const blendWindow = shot && Math.min(cutTime, (shot.end - shot.start) * .5);
@@ -862,11 +938,18 @@ export function animateActor(actor, id, shot, time, voice, seed, scene = 'warkop
     weights.lookDown=lerp(prior?.pose.sadEyes?.down ?? weights.lookDown ?? 0,
       pose.sadEyes?.down ?? weights.lookDown ?? 0,blend);
   }
+  if(pose.phoneReadEyes) weights.lookDown=Math.max(weights.lookDown??0,pose.phoneReadEyes);
   actor.rig.set(weights);
-  const stance = scene === 'trotoar' ? walkCycle(actor, id, sceneTime)
-    : scene === 'trotoar_malam' ? nighttimeWalk(actor, id, sceneTime, walkState)
-      : scene === 'lobby_kantor' ? lobbyStand(actor, id, sceneTime)
-        : null;
+  const inArrival=scene==='warkop' && id==='bima' && arrival;
+  const stance = inArrival && arrival.sitProgress<1
+    ? walkCycle(actor,id,arrival.walkTime??sceneTime,clamp(arrival.walkWeight??0),{
+      turn:clamp(arrival.turnWeight??0),
+      seat:clamp(arrival.sitProgress??0),
+    })
+    : scene === 'trotoar' ? walkCycle(actor, id, sceneTime)
+      : scene === 'trotoar_malam' ? nighttimeWalk(actor, id, sceneTime, walkState)
+        : scene === 'lobby_kantor' ? lobbyStand(actor, id, sceneTime)
+          : null;
   if (!stance) resetLegs(actor);
   const headMotion = prior ? blendAxes(prior.head, head, blend) : head;
   applyBody(actor, seatedPostures[id], pose, headMotion, glanceYaw, time, seed, stance, prior?.pose, blend);

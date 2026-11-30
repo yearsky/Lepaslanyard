@@ -5,7 +5,9 @@ export const cast = {
   damar: { name:'Damar', color:'#ff976e', file:'03-damar.glb', x:0, z:-.18, yaw:.015, resting:'Skeptis' },
   bima: { name:'Bima', color:'#a8d8ff', file:'02-bima.glb', x:.66, z:.035, yaw:-.31, resting:'Netral' },
 };
-export const sceneNames = {warkop:'Warkop', trotoar:'Trotoar', minimarket:'Minimarket', lobby_kantor:'Lobby Kantor', pantai:'Pantai Senja', trotoar_malam:'Trotoar Ramai (Malam)'};
+export const sceneNames = {warkop:'Warkop', trotoar:'Trotoar', minimarket:'Minimarket', lobby_kantor:'Lobby Kantor', pantai:'Pantai Senja', trotoar_malam:'Trotoar Ramai (Malam)', kos_bima:'Kamar Kos Bima'};
+
+export const getShotScene = (episode,shot) => shot?.scene ?? episode?.scene ?? 'warkop';
 
 export const cameraScenes = {cam_minimarket_wide:'minimarket', cam_flashback_office:'lobby_kantor', cam_pantai_back:'pantai'};
 export const cameras = ['cam_arif','cam_bima','cam_damar','cam_wide',...Object.keys(cameraScenes)];
@@ -18,7 +20,7 @@ export const presets = {
 };
 export const motions = ['still','tired_shake','eager_nod','sarcastic_tilt','deadpan_turn'];
 export const gestures = ['idle','tired_explain','sarcastic_quotes','deadpan_chill','eager_lean','shock_freeze','laugh_chuckle','small_chuckle','phone_parno','stop_facepalm','sad_slump'];
-export const sfxNames = ['none','vine_boom','record_scratch','ding','pop_accent','question_boing','outro_chime','laugh_chuckle','chakszzz','soft_chuckle','wa_ting','sad_chord','cash_drain'];
+export const sfxNames = ['none','whoosh','vine_boom','record_scratch','ding','pop_accent','question_boing','outro_chime','laugh_chuckle','chakszzz','soft_chuckle','wa_ting','sad_chord','cash_drain'];
 export const cameraEffects = ['none','slow_push','punch_zoom','micro_shake','pull_back','establishing_zoom','pantai_reveal','sad_spotlight'];
 const transitionDefaults = {pull_back:1.28, establishing_zoom:3.4, pantai_reveal:4};
 export const PANTAI_REVEAL_HOLD = 1.8;
@@ -45,6 +47,11 @@ function validateBankTracker(tracker,duration,check) {
   check(tracker&&typeof tracker==='object'&&!Array.isArray(tracker)&&
     Number.isSafeInteger(tracker.initialBalance)&&tracker.initialBalance>0,
     'bankTracker perlu initialBalance dalam rupiah bulat.');
+  if(tracker.transactions===undefined){
+    check(label(tracker.startLabel,16)&&tracker.finalAt===undefined&&tracker.endLabel===undefined&&tracker.finalNote===undefined,
+      'Saldo awal bankTracker perlu startLabel. Untuk menampilkan saldo akhir, tambahkan transactions.');
+    return;
+  }
   check(label(tracker.startLabel,16)&&label(tracker.endLabel,16)&&label(tracker.finalNote,60),
     'bankTracker perlu startLabel, endLabel, dan finalNote singkat.');
   check(Number.isFinite(tracker.finalAt)&&tracker.finalAt>0&&tracker.finalAt<duration&&
@@ -68,7 +75,7 @@ export function validateEpisode(input) {
     invalid('Episode harus punya title.');
   }
   if (input.scene!==undefined && (typeof input.scene!=='string' || !Object.hasOwn(sceneNames,input.scene))) {
-    invalid('Scene harus warkop, trotoar, minimarket, lobby_kantor, pantai, atau trotoar_malam.');
+    invalid('Scene harus salah satu dari '+Object.keys(sceneNames).join(', ')+'.');
   }
   if(input.wardrobe!==undefined&&input.wardrobe!=='casual_friday') invalid('Wardrobe harus casual_friday.');
   if (!Number.isFinite(input.duration) || input.duration <= 0 || input.duration > 600) {
@@ -91,18 +98,23 @@ export function validateEpisode(input) {
     }
     prevEnd = s.end;
     check(Object.hasOwn(cast,s.speaker) && cameras.includes(s.camera), 'speaker atau camera tidak dikenal.');
+    check(s.scene===undefined||(typeof s.scene==='string'&&Object.hasOwn(sceneNames,s.scene)), 'Scene shot tidak dikenal.');
+    const scene=getShotScene(input,s);
+    check(scene!=='kos_bima'||(s.speaker==='bima'&&['cam_bima','cam_wide'].includes(s.camera)),
+      'Kamar Kos Bima memakai pembicara Bima dan cam_bima atau cam_wide.');
     check(Object.hasOwn(presets,s.expression) && motions.includes(s.headMotion), 'expression atau headMotion tidak dikenal.');
     check(typeof s.text === 'string' && s.text.length <= 1800, 'text harus berupa string (maksimal 1800 karakter).');
     check(s.bodyGesture === undefined || gestures.includes(s.bodyGesture), 'bodyGesture tidak dikenal.');
     check(s.cameraEffect === undefined || cameraEffects.includes(s.cameraEffect), 'cameraEffect tidak dikenal.');
     const cameraScene=cameraScenes[s.camera];
-    check(!cameraScene||input.scene===cameraScene,s.camera+' perlu scene '+cameraScene+'.');
-    check(s.cameraEffect!=='establishing_zoom'||input.scene==='minimarket',
+    check(!cameraScene||scene===cameraScene,s.camera+' perlu scene '+cameraScene+'.');
+    check(s.cameraEffect!=='establishing_zoom'||scene==='minimarket',
       'establishing_zoom perlu scene minimarket.');
-    check(s.cameraEffect!=='pantai_reveal'||(input.scene==='pantai'&&!cameraScene),
+    check(s.cameraEffect!=='pantai_reveal'||(scene==='pantai'&&!cameraScene),
       'pantai_reveal perlu scene pantai dan kamera tujuan biasa.');
-    check(s.cameraEffect!=='sad_spotlight'||((input.scene??'warkop')==='warkop'&&s.camera==='cam_arif'&&s.speaker==='arif'),
-      'sad_spotlight perlu shot Arif dengan cam_arif di Warkop.');
+    check(s.cameraEffect!=='sad_spotlight'||(scene==='warkop'&&s.camera==='cam_arif'&&s.speaker==='arif')||
+      (scene==='kos_bima'&&s.camera==='cam_bima'&&s.speaker==='bima'),
+      'sad_spotlight tersedia untuk Arif di Warkop dan Bima di kamar kos, dengan kamera masing-masing.');
     check(s.sfx === undefined || sfxNames.includes(s.sfx), 'sfx tidak dikenal.');
     check(s.bgmMute === undefined || typeof s.bgmMute==='boolean', 'bgmMute harus true atau false.');
     for (const field of ['effectAt','sfxAt']) {
@@ -157,6 +169,16 @@ export function validateEpisode(input) {
       }
     }
     if(s.bankTracker!==undefined) validateBankTracker(s.bankTracker,s.end-s.start,check);
+    if(s.hiddenCast!==undefined){
+      check(Array.isArray(s.hiddenCast)&&s.hiddenCast.every(id=>typeof id==='string'&&Object.hasOwn(cast,id))&&
+        new Set(s.hiddenCast).size===s.hiddenCast.length, 'hiddenCast perlu daftar karakter unik.');
+    }
+    if(s.entrance!==undefined){
+      const entrance=s.entrance;
+      check(scene==='warkop'&&entrance?.actor==='bima'&&Number.isFinite(entrance.at)&&entrance.at>=0&&
+        Number.isFinite(entrance.duration)&&entrance.duration>0&&entrance.at+entrance.duration<=s.end-s.start,
+        'entrance perlu Bima di Warkop dengan at dan duration yang muat di dalam shot.');
+    }
     if(s.overthinkingDim!==undefined){
       const dim=s.overthinkingDim;
       check(dim && Number.isFinite(dim.at) && dim.at>=0 && Number.isFinite(dim.duration) &&

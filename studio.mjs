@@ -1,6 +1,6 @@
 import { makeAudio, mp4RecorderType, recorderFor, voiceLevelAt } from './audio.mjs';
 import { compose, WIDTH, HEIGHT, FPS } from './compositor.mjs';
-import { cameraScenes, cast, clamp, sceneNames, shotAt, validateEpisode } from './episode.mjs';
+import { cameraScenes, cast, clamp, getShotScene, sceneNames, shotAt, validateEpisode } from './episode.mjs';
 import { convertRecordingToMp4, exportFixed, prepareMp4 } from './fixed-export.mjs';
 import { createStage } from './stage.mjs';
 import { pronunciationFace } from './speech-articulation.mjs';
@@ -14,6 +14,7 @@ const staticLocks=['episode-file','edit','camera','scene-select','seek','master-
   'master-remove','line-remove','demo-voice','subtitles','zoom','play','record','export-mode',
   'sfx','ambience','bgm-file','bgm-volume','bgm-reset','laugh-file','laugh-reset','backdrop-file','backdrop-remove'];
 let stage, episode, time=0, clock=null, recording=null, busy=false, lastFrame=-1, lastShotId;
+let cameraOptionScene;
 let videoURL;
 
 function message(text, error=false) {
@@ -61,16 +62,15 @@ function faceForShot(shot, sample, useAudio, renderedVoice){
   if(renderedVoice) return renderedVoice(sample);
   return useAudio?audio.read(sample):{};
 }
-function previewScene() {
-  return $('scene-select').value||episode?.scene||'warkop';
-}
-function syncPreviewCamera() {
+function syncPreviewCamera(scene) {
+  if(cameraOptionScene===scene) return;
+  cameraOptionScene=scene;
   const camera=$('camera');
-  const scene=previewScene();
   for(const option of camera.options){
     const requiredScene=cameraScenes[option.value];
-    if(!requiredScene) continue;
-    option.hidden=option.disabled=scene!==requiredScene;
+    const unavailable=requiredScene?scene!==requiredScene:
+      scene==='kos_bima'&&(option.value==='cam_arif'||option.value==='cam_damar');
+    option.hidden=option.disabled=unavailable;
     if(option.disabled&&option.selected) camera.value='';
   }
 }
@@ -80,9 +80,12 @@ function draw(useAudio=false, renderedVoice, useTimeline=Boolean(recording)){
   const shot=shotAt(episode,sample);
   const voice=faceForShot(shot,sample,useAudio,renderedVoice);
   const previousShot=shot&&shotAt(episode,shot.start-.000001);
-  const scene=useTimeline?(episode.scene??'warkop'):previewScene();
+  const sceneOverride=useTimeline?'':$('scene-select').value;
+  const scene=sceneOverride||getShotScene(episode,shot);
+  const previousScene=sceneOverride||getShotScene(episode,previousShot);
+  if(!useTimeline) syncPreviewCamera(scene);
   const camera=stage.draw({
-    shot,previousShot,shots:episode.shots,time:sample,voice,scene,wardrobe:episode.wardrobe,
+    shot,previousShot,previousScene,shots:episode.shots,time:sample,voice,scene,wardrobe:episode.wardrobe,
     selectedCamera:useTimeline?'':$('camera').value,pushIn:$('zoom').checked,
   });
   compose(composite,stage.canvas,shot,sample,$('subtitles').checked,camera,scene);
@@ -117,9 +120,10 @@ function showTimeline(){
   const shots=$('shots'), picker=$('line-audio');
   shots.replaceChildren();picker.replaceChildren();
   $('episode-title').textContent=episode.title;
-  const scene=sceneNames[episode.scene??'warkop'];
-  $('episode-meta').textContent=scene+' · '+episode.shots.length+' shot · '+seconds(episode.duration);
-  $('scene-select').options[0].textContent='Ikuti episode · '+scene;
+  const scenes=[...new Set(episode.shots.map(shot=>getShotScene(episode,shot)))];
+  const sceneLabel=scenes.map(scene=>sceneNames[scene]).join(' + ');
+  $('episode-meta').textContent=sceneLabel+' · '+episode.shots.length+' shot · '+seconds(episode.duration);
+  $('scene-select').options[0].textContent='Ikuti episode · '+sceneLabel;
   $('seek').max=episode.duration;
   $('progress').max=episode.duration;
   for(const shot of episode.shots) {
@@ -139,7 +143,8 @@ function showTimeline(){
     const wide=shot.camera==='cam_wide'||shot.camera==='cam_minimarket_wide';
     const flashback=shot.camera==='cam_flashback_office';
     const shotType=flashback?' · Flashback':wide?' · Wide':!shot.text.trim()?' · Reaksi':'';
-    strong.textContent=name+shotType;
+    const shotScene=scenes.length>1?' · '+sceneNames[getShotScene(episode,shot)]:'';
+    strong.textContent=name+shotType+shotScene;
     const span=document.createElement('time');
     span.textContent=shot.start.toFixed(1)+'–'+shot.end.toFixed(1)+' s';
     const line=document.createElement('span');
@@ -165,7 +170,6 @@ async function useEpisode(next, keepClips, presetFile='') {
   time=0;
   $('camera').value='';
   $('scene-select').value='';
-  syncPreviewCamera();
   for(const button of episodeButtons) button.setAttribute('aria-pressed',String(button.dataset.episode===presetFile));
   showTimeline();
   draw();
@@ -218,13 +222,16 @@ async function upload(event, id, kind='vo') {
   }
 }
 function startClock(ctx, from) {
-  const scene=recording?(episode.scene??'warkop'):previewScene();
-  const soundtrack=scene===episode.scene?episode:{...episode,scene};
+  const sceneOverride=recording?'':$('scene-select').value;
+  const soundtrack=sceneOverride?{
+    ...episode,scene:sceneOverride,
+    shots:episode.shots.map(shot=>shot.scene?{...shot,scene:sceneOverride}:shot),
+  }:episode;
   const sound=soundOptions();
   audio.prepareSound(soundtrack);
   const start=ctx.currentTime+.024;
   audio.start(soundtrack,from,start,true,sound);
-  const run={ctx,start,from,scene};
+  const run={ctx,start,from,sceneOverride};
   clock=run;
   lastFrame=-1;
   refreshControls();
@@ -442,9 +449,8 @@ $('play').addEventListener('click',async()=>{
 $('seek').addEventListener('input',event=>jump(Number(event.target.value),true));
 for(const id of ['camera','subtitles','zoom']) $(id).addEventListener('change',()=>{if(!clock) draw();});
 $('scene-select').addEventListener('change',()=>{
-  syncPreviewCamera();
   if(!clock) draw();
-  else if(!recording&&clock.scene!==previewScene()){
+  else if(!recording&&clock.sceneOverride!==$('scene-select').value){
     time=clockTime(clock);
     startClock(clock.ctx,time);
   }

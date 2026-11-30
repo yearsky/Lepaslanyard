@@ -385,8 +385,8 @@ function drawBankText(ctx,text,x,y,maxWidth,weight,size,color){
 function drawBankTracker(ctx,tracker,elapsed,w,h){
   // Cross decimal cues such as 13.00 - 8.20 on their exact export frame.
   const cueTime=elapsed+1e-7;
-  const final=cueTime>=tracker.finalAt;
-  const posted=tracker.transactions.filter(item=>item.at<=cueTime);
+  const final=tracker.finalAt!==undefined&&cueTime>=tracker.finalAt;
+  const posted=(tracker.transactions??[]).filter(item=>item.at<=cueTime);
   const balance=posted.reduce((remaining,item)=>remaining-item.amount,tracker.initialBalance);
   const rows=posted.slice(final?-1:-3);
   const current=posted.at(-1);
@@ -454,7 +454,8 @@ function drawBankTracker(ctx,tracker,elapsed,w,h){
 export function compose(ctx, stageCanvas, shot, time, subtitles, camera, scene) {
   const {width:w,height:h}=ctx.canvas;
   const elapsed=shot?time-shot.start:0;
-  const sadness=shot?.cameraEffect==='sad_spotlight'&&(!scene||scene==='warkop')&&time<shot.end
+  const sadness=shot?.cameraEffect==='sad_spotlight'&&(!scene||scene==='warkop'||scene==='kos_bima')&&
+    (!shot.scene||!scene||shot.scene===scene)&&time<shot.end
     ?smoothChat((elapsed-getCameraEffectStart(shot))/.26):0;
   if(camera==='cam_flashback_office') drawFlashback(ctx,stageCanvas,w,h);
   else if(sadness) drawSadSpotlight(ctx,stageCanvas,w,h,sadness);

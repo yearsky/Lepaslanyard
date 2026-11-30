@@ -13,6 +13,7 @@ import { setVacationWardrobe } from './beach-wardrobe.mjs';
 import { createNightSidewalk } from './night-sidewalk.mjs';
 import { createFridayWardrobe } from './friday-wardrobe.mjs';
 import { createSadSpotlight } from './sad-rain.mjs';
+import { createKosBima } from './kos-set.mjs';
 
 function random(seed) {
   return () => {
@@ -1029,9 +1030,9 @@ export function sampleNightWalk(shots,time){
   return {time:Math.max(0,time-lost),blend};
 }
 
-function attachArifPhone(actor){
+function attachPhone(actor){
   const phone=new THREE.Group();
-  phone.name='Arif Smartphone';
+  phone.name=actor.config.name+' Smartphone';
   phone.position.set(-.019,.138,.055);
   const frame=std(0x252e3b,.31,{metalness:.29});
   const back=std(0x414956,.49);
@@ -1076,6 +1077,27 @@ function attachArifPhone(actor){
   phone.add(light);
   actor.arms.R.hand.add(phone);
   return {phone,light};
+}
+
+function sampleArrival(shot,time){
+  const entrance=shot?.entrance;
+  if(!entrance) return null;
+  const seat=cast[entrance.actor];
+  const elapsed=time-shot.start-entrance.at+1e-7;
+  const progress=clamp(elapsed/entrance.duration);
+  const travel=1-(1-clamp(progress/.60))**1.35;
+  const startX=1.87,startZ=-.105;
+  const heading=Math.atan2(seat.x-startX,seat.z-startZ);
+  const turnWeight=smooth((progress-.395)/.220);
+  const remaining=1-travel;
+  return {
+    actor:entrance.actor,visible:elapsed>=0,
+    x:seat.x+(startX-seat.x)*remaining,z:seat.z+(startZ-seat.z)*remaining,
+    yaw:THREE.MathUtils.lerp(heading,seat.yaw,turnWeight),
+    walkTime:travel*Math.hypot(seat.x-startX,seat.z-startZ)/WALK_PACE,
+    walkWeight:1-smooth((progress-.45)/.17),turnWeight,
+    sitProgress:smooth((progress-.60)/.40),
+  };
 }
 
 function blendCamera(from,to,progress){
@@ -1187,6 +1209,7 @@ export async function createStage() {
   warm.shadow.intensity=.77;
   const fill=key(scene,0xffead8,.53,[1.8,1.1,2.3]);
   const rimLight=key(scene,0x87bcff,1.55,[3,2.25,-3]);
+  scene.add(fill.target,rimLight.target);
   const applySadSpotlight=createSadSpotlight(scene,warkop,cast.arif,{hemi,warm,fill,rimLight});
 
   const actorFiles=Object.entries(cast).map(async ([id,cfg])=>{
@@ -1220,6 +1243,8 @@ export async function createStage() {
   };
   const sadArifAngle={p:[-.43,1.49,2.24],target:[-.71,1.416,-.002],fov:41};
   const walletAngle={p:[-.43,1.49,2.33],target:[-.715,1.383,.025],fov:42};
+  const bimaPhoneAngle={p:[.28,1.37,2.28],target:[.625,1.157,.048],fov:40};
+  const entranceAngle={p:[.122,1.42,3.83],target:[.115,.935,-.082],fov:55};
   const walkingPositions={
     arif:{x:-.55,z:.09,yaw:.095},
     damar:{x:.005,z:-.24,yaw:.028},
@@ -1280,7 +1305,9 @@ export async function createStage() {
   let nightSidewalk;
   let eveningMarket;
   let nightFootContacts;
-  let arifPhone;
+  let kos;
+  let applyKosSpotlight;
+  const phones={};
   function setWardrobe(sceneName,wardrobe){
     const style=wardrobe==='casual_friday'?'friday':sceneName==='pantai'?'vacation':sceneName==='trotoar_malam'?'night':'regular';
     if(style===activeWardrobe) return;
@@ -1297,12 +1324,21 @@ export async function createStage() {
   function setEnvironment(name){
     if(name===activeScene) return;
     applySadSpotlight();
+    applyKosSpotlight?.();
     activeScene=name;
     const night=name==='trotoar_malam';
     const walking=name==='trotoar'||night;
     const shopping=name==='minimarket';
     const office=name==='lobby_kantor';
     const coastal=name==='pantai';
+    const boarding=name==='kos_bima';
+    if(boarding&&!kos){
+      kos=createKosBima(renderer);
+      scene.add(kos.root);
+      cameraPresets.kos_bima=kos.cameras;
+      actorPlacements.kos_bima=kos.cast;
+      applyKosSpotlight=createSadSpotlight(scene,kos.root,kos.cast.bima,{hemi,warm,fill,rimLight},true);
+    }
     if(shopping&&!minimarket){
       minimarket=createMinimarket(reflections.trotoar);
       scene.add(minimarket.root);
@@ -1348,7 +1384,8 @@ export async function createStage() {
     if(minimarket) minimarket.root.visible=shopping;
     if(lobby) lobby.root.visible=office;
     if(beach) beach.root.visible=cafe.root.visible=coastal;
-    warkop.visible=!walking&&!shopping&&!office&&!coastal;
+    if(kos) kos.root.visible=boarding;
+    warkop.visible=!walking&&!shopping&&!office&&!coastal&&!boarding;
     sidewalk.root.visible=name==='trotoar';
     if(nightSidewalk) nightSidewalk.root.visible=night;
     camera.far=coastal?460:65;
@@ -1362,8 +1399,12 @@ export async function createStage() {
     warm.position.set(walking?-3.0:-2.1,walking?3.65:3.15,3.2);
     warm.target.position.set(0,0,0);
     warm.intensity=walking?1.82:2.0;
+    fill.position.set(1.8,1.1,2.3);
+    fill.target.position.set(0,0,0);
     fill.color.setHex(walking?0xb4cde9:0xffe3ce);
     fill.intensity=walking?.58:.48;
+    rimLight.position.set(3,2.25,-3);
+    rimLight.target.position.set(0,0,0);
     rimLight.color.setHex(walking?0x8cbbe2:0x94b7ea);
     rimLight.intensity=walking?1.62:1.25;
     if(night){
@@ -1424,16 +1465,50 @@ export async function createStage() {
       rimLight.color.setHex(0xbec9ff);
       rimLight.intensity=.79;
     }
+    if(boarding){
+      const {x,z}=kos.cast.bima;
+      scene.background.setHex(0x1c2433);
+      scene.fog.color.setHex(0x333740);
+      scene.fog.density=.019;
+      hemi.color.setHex(0xc1cfef);
+      hemi.groundColor.setHex(0x96806b);
+      hemi.intensity=.68;
+      warm.color.setHex(0xffd6a5);
+      warm.position.set(x+.55,2.30,z+1.75);
+      warm.target.position.set(x,1.20,z);
+      warm.intensity=1.36;
+      fill.color.setHex(0xb3c9ff);
+      fill.position.set(x-1.04,1.46,z+1.96);
+      fill.target.position.set(x,1.07,z);
+      fill.intensity=.43;
+      rimLight.color.setHex(0x98b3f3);
+      rimLight.position.set(x+.66,2.16,z-1.59);
+      rimLight.target.position.set(x,1.15,z);
+      rimLight.intensity=.74;
+    }
     const reflection=coastal?beachReflection:office?lobbyReflection:walking||shopping?reflections.trotoar:reflections.warkop;
     for(const material of reflectiveCharacterMaterials){
       if(Boolean(material.envMap)!==Boolean(reflection)) material.needsUpdate=true;
       material.envMap=reflection;
     }
-    const positions=Object.hasOwn(actorPlacements,name)?actorPlacements[name]:cast;
+  }
+
+  function showPhone(id,visible,intensity){
+    if(visible&&!phones[id]) phones[id]=attachPhone(actors[id]);
+    if(!phones[id]) return;
+    phones[id].phone.visible=visible;
+    phones[id].light.intensity=intensity;
+  }
+
+  function stageCast(sceneName,shot,arrival){
+    const placements=actorPlacements[sceneName]??cast;
+    const solo=sceneName==='kos_bima';
     for(const [id,model] of Object.entries(modelRoots)){
-      const {x,z,yaw}=positions[id];
-      model.position.set(x,0,z);
-      model.rotation.y=yaw;
+      const pose=arrival?.actor===id?arrival:placements[id]??cast[id];
+      model.position.set(pose.x,0,pose.z);
+      model.rotation.y=pose.yaw;
+      const present=arrival?.actor===id?arrival.visible:!shot?.hiddenCast?.includes(id);
+      model.visible=present&&(!solo||id==='bima');
     }
   }
 
@@ -1445,9 +1520,17 @@ export async function createStage() {
     const actorGesture=cameraName==='cam_arif'&&shot?.speaker==='arif'?shot.bodyGesture:undefined;
     // Keep the raised left hand and the phone at waist level in the same shot.
     const facepalmChat=sceneName==='trotoar_malam'&&actorGesture==='stop_facepalm'&&shot.phoneChat;
-    const sadPortrait=sceneName==='warkop'&&cameraName==='cam_arif'&&shot?.cameraEffect==='sad_spotlight';
-    const walletPortrait=sadPortrait&&actorGesture==='sad_slump';
-    const angle=walletPortrait?walletAngle:sadPortrait?sadArifAngle:facepalmChat?facepalmChatAngle:presets[cameraName];
+    const kosSad=sceneName==='kos_bima'&&cameraName==='cam_bima'&&shot?.cameraEffect==='sad_spotlight';
+    const arifSad=sceneName==='warkop'&&cameraName==='cam_arif'&&shot?.cameraEffect==='sad_spotlight';
+    const sadPortrait=kosSad||arifSad;
+    const walletPortrait=sadPortrait&&shot.bodyGesture==='sad_slump';
+    const bimaPhone=sceneName==='warkop'&&cameraName==='cam_bima'&&shot?.speaker==='bima'&&shot.bodyGesture==='sad_slump';
+    let angle=presets[cameraName];
+    if(kosSad) angle=kos.sadCamera;
+    else if(arifSad) angle=walletPortrait?walletAngle:sadArifAngle;
+    else if(facepalmChat) angle=facepalmChatAngle;
+    else if(bimaPhone) angle=bimaPhoneAngle;
+    else if(sceneName==='warkop'&&cameraName==='cam_wide'&&shot?.entrance) angle=entranceAngle;
     // Frame the chat above the cast for the whole shot so the overlay never moves the camera mid-cut.
     const nightChat=sceneName==='trotoar_malam'&&shot?.phoneChat&&cameraName===shot.camera;
     const chatHeadroom=nightChat&&!facepalmChat?({cam_arif:.225,cam_damar:.19}[cameraName]??0):0;
@@ -1461,7 +1544,7 @@ export async function createStage() {
     const shake=effect==='micro_shake'&&elapsed>=start?clamp(1-(elapsed-start)/.3)**1.3:0;
     const push=slow&&(!wide||pushIn!==false)?smooth((elapsed-start)/Math.max(.001,duration-start))*(wide?.044:.087):0;
     const moodProgress=sadPortrait?smooth((elapsed-start)/Math.max(.001,duration-start)):0;
-    const sadPush=moodProgress*(walletPortrait?.34:.055);
+    const sadPush=moodProgress*(walletPortrait?(kosSad?.27:.34):.055);
     // The first bump coincides with the red balance; only the rebound follows.
     const joltElapsed=walletPortrait?elapsed-getSadReactionStart(shot)+1e-7:-1;
     const joltTime=joltElapsed>=0?clamp(joltElapsed/.30):1;
@@ -1480,7 +1563,7 @@ export async function createStage() {
       name:cameraName,
       position:[angle.p[0]+side,angle.p[1]+rise,angle.p[2]],
       target:[angle.target[0]+side*.30+handRoom+.070*eyeShift,
-        angle.target[1]+chatHeadroom+rise*.29+punch*.048-.030*eyeShift,
+        angle.target[1]+chatHeadroom+rise*.29+punch*.048-(kosSad?.019:.030)*eyeShift,
         angle.target[2]+.090*eyeShift],
       roll:shake*.012*Math.sin((elapsed-start)*68)+.009*jolt*Math.cos(joltTime*5.3),
       fov:angle.fov+(quotes?10.5:explain?3.0:0),
@@ -1502,25 +1585,30 @@ export async function createStage() {
     renderer.render(flashbackScene,camera);
   }
 
-  function draw({shot,previousShot,shots=[],time,voice,selectedCamera,pushIn,scene:sceneName='warkop',sceneTime=time,wardrobe}){
+  function draw({shot,previousShot,shots=[],time,voice,selectedCamera,pushIn,scene:sceneName='warkop',previousScene=sceneName,sceneTime=time,wardrobe}){
     setEnvironment(sceneName);
     setWardrobe(sceneName,wardrobe);
-    const sadElapsed=sceneName==='warkop'&&shot?.cameraEffect==='sad_spotlight'?time-shot.start-getCameraEffectStart(shot):0;
+    const kosScene=sceneName==='kos_bima';
+    const warkopScene=sceneName==='warkop';
+    const sadSet=warkopScene&&shot?.speaker==='arif'||kosScene&&shot?.speaker==='bima';
+    const sadElapsed=sadSet&&shot.cameraEffect==='sad_spotlight'?time-shot.start-getCameraEffectStart(shot):0;
     const sadness=smooth(sadElapsed/.26);
-    const wallet=sceneName==='warkop'&&shot?.speaker==='arif'&&shot.bodyGesture==='sad_slump';
-    applySadSpotlight(sadness,Math.max(0,sadElapsed),wallet);
+    const bimaWallet=shot?.speaker==='bima'&&shot.bodyGesture==='sad_slump';
+    const wallet=warkopScene&&shot?.speaker==='arif'&&shot.bodyGesture==='sad_slump';
+    const lightScene=kosScene?applyKosSpotlight:applySadSpotlight;
+    lightScene(sadness,Math.max(0,sadElapsed),kosScene?bimaWallet:wallet);
     const night=sceneName==='trotoar_malam';
-    if((night||wallet)&&!arifPhone) arifPhone=attachArifPhone(actors.arif);
-    if(arifPhone){
-      arifPhone.phone.visible=night||wallet;
-      arifPhone.light.intensity=night?.35:.11+.15*sadness;
-    }
-    const walk=sceneName==='trotoar_malam'?sampleNightWalk(shots,sceneTime):undefined;
+    showPhone('arif',night||wallet,night?.35:.11+.15*sadness);
+    showPhone('bima',kosScene||warkopScene&&bimaWallet,kosScene?.12+.16*sadness:.14);
+    const arrival=warkopScene?sampleArrival(shot,time):null;
+    stageCast(sceneName,shot,arrival);
+    const sameScene=previousScene===sceneName;
+    const walk=night?sampleNightWalk(shots,sceneTime):undefined;
     const trackingTime=walk?.time??sceneTime;
     let frame=cameraFrame(shot,time,time,trackingTime,sceneName,selectedCamera,pushIn);
     const establishing=sceneName==='minimarket'&&shot?.cameraEffect==='establishing_zoom';
     const coastalReveal=sceneName==='pantai'&&shot?.cameraEffect==='pantai_reveal';
-    if(!selectedCamera&&(coastalReveal||establishing||(shot?.cameraEffect==='pull_back'&&previousShot))){
+    if(!selectedCamera&&(coastalReveal||establishing||(shot?.cameraEffect==='pull_back'&&sameScene&&previousShot))){
       const start=shot.start+getCameraEffectStart(shot);
       const duration=getCameraTransitionDuration(shot);
       const progress=clamp((time-start)/duration);
@@ -1545,8 +1633,12 @@ export async function createStage() {
       renderFlashback(shot,time,voice);
       return frame.name;
     }
-    for(const [i,id] of Object.keys(cast).entries()) animateActor(actors[id],id,shot,time,voice,87+i*114,sceneName,trackingTime,previousShot,walk);
-    if(sadness&&!wallet) arifHead.bone.rotateOnAxis(arifPitch,.165*sadness);
+    for(const [i,id] of Object.keys(cast).entries()){
+      if(!modelRoots[id].visible) continue;
+      animateActor(actors[id],id,shot,time,voice,87+i*114,sceneName,trackingTime,
+        sameScene?previousShot:undefined,walk,arrival?.actor===id?arrival:undefined);
+    }
+    if(warkopScene&&sadness&&!wallet) arifHead.bone.rotateOnAxis(arifPitch,.165*sadness);
     if(sceneName==='trotoar') {
       for(const update of updateFootContacts) update();
       sidewalk.update(sceneTime);
@@ -1561,6 +1653,7 @@ export async function createStage() {
       for(const update of lobbyFootContacts) update();
       lobby.update(sceneTime);
     }
+    else if(kosScene) kos.update?.(sceneTime);
     else animateStreet(time);
     renderer.render(scene,camera);
     return frame.name;
