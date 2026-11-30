@@ -1226,6 +1226,7 @@ export async function createStage() {
     cam_damar:{p:[-.17,1.57,2.28],target:[.055,1.34,-.24],fov:39},
     cam_wide:{p:[.54,1.55,4.68],target:[.12,1.02,-.27],fov:50.5},
   };
+  const facepalmChatAngle={p:[-.38,1.50,2.96],target:[-.70,1.57,.09],fov:52};
   const terraceArif=minimarketSeating.arif;
   const terraceBima=minimarketSeating.bima;
   const terraceDamar=minimarketSeating.damar;
@@ -1418,7 +1419,10 @@ export async function createStage() {
     const requested=selectedCamera||shot?.camera||'cam_wide';
     const presets=Object.hasOwn(cameraPresets,sceneName)?cameraPresets[sceneName]:angles;
     const cameraName=Object.hasOwn(presets,requested)?requested:'cam_wide';
-    const angle=presets[cameraName];
+    const actorGesture=cameraName==='cam_arif'&&shot?.speaker==='arif'?shot.bodyGesture:undefined;
+    // Leave room above the face and the raised phone for the three-message card.
+    const facepalmChat=sceneName==='trotoar_malam'&&actorGesture==='stop_facepalm'&&shot.phoneChat;
+    const angle=facepalmChat?facepalmChatAngle:presets[cameraName];
     const elapsed=shot?shotTime-shot.start:0;
     const duration=shot?shot.end-shot.start:1;
     const effect=(selectedCamera&&selectedCamera!==shot?.camera)?'none':shot?.cameraEffect??'none';
@@ -1432,7 +1436,6 @@ export async function createStage() {
     const side=.004*Math.sin(time*1.30)+shake*.017*Math.sin((elapsed-start)*79)+tracking;
     const rise=.0035*Math.cos(time*1.52)+shake*.013*Math.cos((elapsed-start)*62)+
       (walking?.009*Math.cos(TAU*sceneTime*.85):0);
-    const actorGesture=cameraName==='cam_arif'&&shot?.speaker==='arif'?shot.bodyGesture:undefined;
     const quotes=actorGesture==='sarcastic_quotes';
     const explain=actorGesture==='tired_explain';
     const handRoom=quotes?-.046:explain?-.065:0;

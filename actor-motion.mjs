@@ -157,7 +157,11 @@ const bodyPoses = {
       shrug: .064 * hold,
       phoneGaze: .25 * hold,
       phoneWorry: .69 * hold,
-      R: { phone: { mode: 'facepalm', target: [-.151 - .013 * shake, 1.320, .279], amount: hold } },
+      // HeadPivot units keep the grip at the temple as Arif shakes his head.
+      R: {
+        phone: { mode: 'facepalm', temple: [-.43, .535, .245], amount: hold },
+        curl: [-.26, -.26, -.26, -.26, -.48],
+      },
     };
   },
   shock_freeze(phase, seconds) {
@@ -332,23 +336,32 @@ function phoneOrientation(normal, top){
 const holdPhone = {
   carry: phoneOrientation([.862,.124,-.492],[.02,-.981,.191]),
   read: phoneOrientation([.235,.652,-.721],[-.17,.98,.02]),
-  facepalm: phoneOrientation([-.035,.114,.993],[.18,.981,-.036]),
+  facepalm: phoneOrientation([.055,.11,.992],[-.52,.85,-.075]),
 };
 
-function phoneTarget(stance, move, work){
+function phoneTarget(stance, move, work, actor){
   work.wrist.fromArray(stance.wrist);
   work.turn.copy(holdPhone.carry);
   const gesture = move?.phone;
   if(!gesture) return;
-  work.target.fromArray(gesture.target);
-  work.target.y += stance.lift;
+  if(gesture.temple){
+    // Keep both the wrist target and the phone tilt relative to the skull.
+    work.target.fromArray(gesture.temple);
+    actor.rig.headPivot.localToWorld(work.target).applyMatrix4(work.modelInverse);
+    actor.rig.headPivot.getWorldQuaternion(work.rest);
+    work.roll.copy(work.modelRotation).invert().multiply(work.rest).multiply(holdPhone.facepalm);
+    work.turn.slerp(work.roll,gesture.amount);
+  }else{
+    work.target.fromArray(gesture.target);
+    work.target.y += stance.lift;
+    work.turn.slerp(holdPhone[gesture.mode], gesture.amount);
+  }
   work.wrist.lerp(work.target, gesture.amount);
-  work.turn.slerp(holdPhone[gesture.mode], gesture.amount);
 }
 
-function armTarget(arm, move, stance, work) {
+function armTarget(arm, move, stance, work, actor) {
   if(stance?.phoneGrip){
-    phoneTarget(stance, move, work);
+    phoneTarget(stance, move, work, actor);
     return;
   }
   work.wrist.copy(arm.wristRest);
@@ -401,11 +414,11 @@ function poseArm(arm, move, actor, stance, priorMove, blend) {
   arm.upper.quaternion.copy(arm.upperRest);
   arm.forearm.quaternion.copy(arm.forearmRest);
   if (blend < 1) {
-    armTarget(arm, priorMove, stance, work);
+    armTarget(arm, priorMove, stance, work, actor);
     work.priorWrist.copy(work.wrist);
     work.priorPalm.copy(work.turn);
   }
-  armTarget(arm, move, stance, work);
+  armTarget(arm, move, stance, work, actor);
   if (blend < 1) {
     work.wrist.lerp(work.priorWrist, 1 - blend);
     work.turn.slerp(work.priorPalm, 1 - blend);
