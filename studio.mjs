@@ -80,11 +80,12 @@ function draw(useAudio=false, renderedVoice, useTimeline=Boolean(recording)){
   const shot=shotAt(episode,sample);
   const voice=faceForShot(shot,sample,useAudio,renderedVoice);
   const previousShot=shot&&shotAt(episode,shot.start-.000001);
+  const scene=useTimeline?(episode.scene??'warkop'):previewScene();
   const camera=stage.draw({
-    shot,previousShot,time:sample,voice,scene:useTimeline?(episode.scene??'warkop'):previewScene(),
+    shot,previousShot,shots:episode.shots,time:sample,voice,scene,
     selectedCamera:useTimeline?'':$('camera').value,pushIn:$('zoom').checked,
   });
-  compose(composite,stage.canvas,shot,sample,$('subtitles').checked,camera);
+  compose(composite,stage.canvas,shot,sample,$('subtitles').checked,camera,scene);
   if(episode.fadeOut){
     const fade=clamp((sample-episode.duration+episode.fadeOut)/episode.fadeOut);
     composite.fillStyle='rgba(0,0,0,'+(fade*fade*(3-2*fade))+')';

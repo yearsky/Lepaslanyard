@@ -1,0 +1,33 @@
+{
+  "title": "Chat WA cuma 'Halo Mas'",
+  "scene": "trotoar_malam",
+  "duration": 41,
+  "shots": [
+    {"id":"01","start":0,"end":4.6,"speaker":"arif","camera":"cam_arif","cameraEffect":"slow_push","expression":"Lelah","headMotion":"tired_shake","bodyGesture":"phone_parno","sfx":"wa_ting","text":"Gue paling benci sama orang kantor yang nge-chat cuma 'Halo Mas Arif'... terus ngilang lima belas menit.","voiceFile":"vo/episode-06/01-arif.mp3"},
+    {"id":"02","start":4.6,"end":7.8,"speaker":"bima","camera":"cam_bima","cameraEffect":"slow_push","expression":"Antusias","headMotion":"eager_nod","bodyGesture":"eager_lean","sfx":"ding","text":"Mungkin lagi ngetik panjang kali, Bang?","voiceFile":"vo/episode-06/02-bima.mp3"},
+    {"id":"03","start":7.8,"end":14.4,"speaker":"arif","camera":"cam_arif","cameraEffect":"punch_zoom","effectAt":3.5,"expression":"Kaget","headMotion":"tired_shake","bodyGesture":"phone_parno","sfx":"vine_boom","text":"Masalahnya di kepala gue udah kebayang macem-macem, Bim! Kirain salah kirim data, kena revisi gede, atau mau dipanggil HRD...","voiceFile":"vo/episode-06/03-arif.mp3",
+      "phoneChat":{"showAt":0.20,"duration":4.3,"messages":[
+        {"at":0.20,"text":"Halo Mas Arif","time":"19:14"}
+      ],"typing":{"at":0.8,"duration":1.5}},
+      "overthinkingDim":{"at":3.3,"duration":2}
+    },
+    {"id":"04","start":14.4,"end":15.7,"speaker":"damar","camera":"cam_damar","cameraEffect":"punch_zoom","effectAt":0,"expression":"KetawaSinis","headMotion":"still","bodyGesture":"laugh_chuckle","sfx":"laugh_chuckle","text":""},
+    {"id":"05","start":15.7,"end":22.2,"speaker":"damar","camera":"cam_damar","cameraEffect":"punch_zoom","effectAt":4,"expression":"Skeptis","headMotion":"deadpan_turn","bodyGesture":"deadpan_chill","sfx":"wa_ting","text":"Paling bikin naik darah tuh yang chat-nya: 'Boleh telepon bentar nggak?' Tanpa kasih tahu mau bahas apa. Jantung langsung lari maraton.","voiceFile":"vo/episode-06/05-damar.mp3",
+      "phoneChat":{"showAt":1.15,"duration":4.2,"messages":[
+        {"at":0,"text":"Halo Mas Arif","time":"19:14","history":true},
+        {"at":0.3,"text":"Boleh telepon bentar nggak?","time":"19:29"}
+      ]}
+    },
+    {"id":"06","start":22.2,"end":26.2,"speaker":"bima","camera":"cam_bima","cameraEffect":"slow_push","expression":"Kaget","headMotion":"eager_nod","bodyGesture":"eager_lean","sfx":"question_boing","text":"Emang tadi atasan lu chat gitu ujung-ujungnya nanya apa, Bang?","voiceFile":"vo/episode-06/06-bima.mp3"},
+    {"id":"07","start":26.2,"end":32.4,"speaker":"arif","camera":"cam_arif","cameraEffect":"punch_zoom","effectAt":1.5,"expression":"Lelah","headMotion":"tired_shake","bodyGesture":"stop_facepalm","sfx":"vine_boom","text":"Cuma nanya: 'Link folder yang kemarin di mana ya?' Padahal udah di-pin di grup dari bulan lalu.","voiceFile":"vo/episode-06/07-arif.mp3",
+      "phoneChat":{"showAt":0.28,"duration":4.15,"messages":[
+        {"at":0,"text":"Halo Mas Arif","time":"19:14","history":true},
+        {"at":0,"text":"Boleh telepon bentar nggak?","time":"19:29","history":true},
+        {"at":1.22,"text":"Link folder yang kemarin di mana ya?","time":"19:31"}
+      ]},
+      "walkStop":{"at":5.7,"hold":1.5}
+    },
+    {"id":"08","start":32.4,"end":33.6,"speaker":"bima","camera":"cam_bima","cameraEffect":"micro_shake","expression":"Kaget","headMotion":"still","bodyGesture":"shock_freeze","sfx":"record_scratch","text":""},
+    {"id":"09","start":33.6,"end":41,"speaker":"arif","camera":"cam_wide","cameraEffect":"pull_back","transitionDuration":1.2,"expression":"KetawaGetir","reactions":{"arif":"KetawaGetir","damar":"Skeptis","bima":"Kaget"},"reactionGestures":{"bima":"shock_freeze"},"headMotion":"tired_shake","bodyGesture":"tired_explain","sfx":"outro_chime","text":"Lu lebih kesel sama yang chat cuma manggil nama doang, atau yang langsung miscall tanpa chat dulu? Tulis di komen.","voiceFile":"vo/episode-06/09-arif.mp3"}
+  ]
+}

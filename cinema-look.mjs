@@ -82,6 +82,26 @@ export function applyCharacterLook(model, grain) {
   return reflectedMaterials;
 }
 
+const nightClothes = {
+  arif: {shirt:0x865061, trim:0xa96d7b},
+  damar: {shirt:0x54728e, trim:0x7291aa, undershirt:0x43434b},
+  bima: {shirt:0x8fb59a, trim:0xafccb3},
+};
+
+export function createNightWardrobe(model,id) {
+  const palette=nightClothes[id];
+  const colors=new Map();
+  model.traverse(mesh=>{
+    const material=mesh.material;
+    if(!mesh.isMesh||!material?.isMeshStandardMaterial||colors.has(material)) return;
+    const part=material.name.split(' · ').at(-1).toLowerCase();
+    if(Object.hasOwn(palette,part)) colors.set(material,{original:material.color.clone(),night:new THREE.Color(palette[part])});
+  });
+  return isNight=>{
+    for(const [material,{original,night}] of colors) material.color.copy(isNight?night:original);
+  };
+}
+
 function reflectedStage(generator, fill, panels) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(fill);

@@ -58,10 +58,12 @@ function drawFlashback(ctx, source, w, h) {
 }
 
 const chatCache=new WeakMap();
+const compactChatCache=new WeakMap();
 const chatWidth=770;
 const chatPadding=24;
 const chatHeader=103;
 const chatGap=13;
+const typingHeight=56;
 
 function fillRound(ctx,x,y,w,h,r,color){
   ctx.beginPath();
@@ -94,12 +96,15 @@ function chatLines(ctx,text,maxWidth){
   return lines;
 }
 
-function chatLayout(ctx,chat){
-  if(chatCache.has(chat)) return chatCache.get(chat);
+function chatLayout(ctx,chat,compact){
+  const cached=compact?compactChatCache:chatCache;
+  if(cached.has(chat)) return cached.get(chat);
   const textLimit=chatWidth-2*chatPadding-63;
+  const textFont=compact?'580 43px system-ui, sans-serif':'530 32px system-ui, sans-serif';
+  const lineHeight=compact?49:41;
   let y=chatHeader+19;
   const messages=chat.messages.map(message=>{
-    ctx.font='530 32px system-ui, sans-serif';
+    ctx.font=textFont;
     const text=chatLines(ctx,message.text,textLimit);
     const textWidth=Math.max(0,...text.map(line=>ctx.measureText(line).width));
     ctx.font='650 27px system-ui, sans-serif';
@@ -107,13 +112,20 @@ function chatLayout(ctx,chat){
     const fileWidth=attachment.length?Math.max(...attachment.map(line=>ctx.measureText(line).width))+87:0;
     const fileHeight=attachment.length?Math.max(66,24+attachment.length*33):0;
     const w=Math.max(157,textWidth+36,fileWidth+57);
-    const h=16+text.length*41+(fileHeight?fileHeight+7:0)+(message.time?29:11);
+    const h=16+text.length*lineHeight+(fileHeight?fileHeight+7:0)+(message.time?29:11);
     const box={y,w,h,text,attachment,fileHeight};
     y+=h+chatGap;
     return box;
   });
-  const layout={messages,height:y-chatGap+24};
-  chatCache.set(chat,layout);
+  const layout={messages,height:y-chatGap+24,textFont,lineHeight};
+  if(compact){
+    const tallestPair=messages.reduce((max,box,index)=>{
+      const next=messages[index+1];
+      return Math.max(max,box.h+(next?chatGap+next.h:0));
+    },0);
+    layout.height=chatHeader+19+tallestPair+chatPadding;
+  }
+  cached.set(chat,layout);
   return layout;
 }
 
@@ -122,7 +134,17 @@ function smoothChat(x){
   return t*t*(3-2*t);
 }
 
-function drawChatHeader(ctx){
+function messageEntrance(message,local){
+  return message.history===true?1:smoothChat((local-message.at)/.19);
+}
+
+function timedEnvelope(elapsed,{at,duration},attack,release){
+  const local=elapsed-at;
+  if(local<=0||local>=duration) return 0;
+  return smoothChat(local/Math.min(attack,duration*.28))*smoothChat((duration-local)/Math.min(release,duration*.30));
+}
+
+function drawChatHeader(ctx,compact){
   ctx.fillStyle='#1d2d32';
   ctx.fillRect(0,0,chatWidth,chatHeader);
   ctx.fillStyle='#334449';
@@ -145,18 +167,18 @@ function drawChatHeader(ctx){
   ctx.fillStyle='#b6444e';
   ctx.fill();
   ctx.textAlign='center';
-  ctx.font='800 25px system-ui, sans-serif';
+  ctx.font=compact?'800 31px system-ui, sans-serif':'800 25px system-ui, sans-serif';
   ctx.fillStyle='#ffebeb';
   ctx.fillText('BP',109,60);
   ctx.textAlign='left';
-  ctx.font='750 35px system-ui, sans-serif';
+  ctx.font=compact?'750 42px system-ui, sans-serif':'750 35px system-ui, sans-serif';
   ctx.fillStyle='#f3faf8';
   ctx.fillText('Bos Project',158,49);
   ctx.beginPath();
   ctx.arc(163,73,4,0,Math.PI*2);
   ctx.fillStyle='#83e0b8';
   ctx.fill();
-  ctx.font='570 23px system-ui, sans-serif';
+  ctx.font=compact?'570 30px system-ui, sans-serif':'570 23px system-ui, sans-serif';
   ctx.fillText('online',176,81);
 
   ctx.fillStyle='#a6bbc0';
@@ -167,12 +189,11 @@ function drawChatHeader(ctx){
   }
 }
 
-function drawChatMessage(ctx,message,box,elapsed){
-  const entered=smoothChat((elapsed-message.at)/.19);
-  if(!entered) return;
+function drawChatMessage(ctx,message,box,layout,entered,compact,shift,visibility){
+  if(!entered||!visibility) return;
   ctx.save();
-  ctx.globalAlpha*=entered;
-  ctx.translate(chatPadding-13*(1-entered),box.y+10*(1-entered));
+  ctx.globalAlpha*=entered*visibility;
+  ctx.translate(chatPadding-13*(1-entered),box.y+10*(1-entered)-shift);
   fillRound(ctx,0,0,box.w,box.h,18,'#293a40');
   ctx.fillStyle='#293a40';
   ctx.beginPath();
@@ -181,10 +202,10 @@ function drawChatMessage(ctx,message,box,elapsed){
   ctx.lineTo(1,17);
   ctx.fill();
   ctx.fillStyle='#f1f7f5';
-  ctx.font='530 32px system-ui, sans-serif';
-  for(const [index,line] of box.text.entries()) ctx.fillText(line,18,39+index*41);
+  ctx.font=layout.textFont;
+  for(const [index,line] of box.text.entries()) ctx.fillText(line,18,(compact?46:39)+index*layout.lineHeight);
   if(box.attachment.length){
-    const top=16+box.text.length*41+7;
+    const top=16+box.text.length*layout.lineHeight+7;
     fillRound(ctx,14,top,box.w-28,box.fileHeight,12,'#1b2b30');
     const icon=top+box.fileHeight/2-19;
     fillRound(ctx,29,icon,38,38,9,'#325950');
@@ -207,14 +228,35 @@ function drawChatMessage(ctx,message,box,elapsed){
   }
   if(message.time){
     ctx.fillStyle='#b4c6c9';
-    ctx.font='500 20px system-ui, sans-serif';
+    ctx.font=compact?'600 26px system-ui, sans-serif':'500 20px system-ui, sans-serif';
     ctx.textAlign='right';
     ctx.fillText(message.time,box.w-15,box.h-9);
   }
   ctx.restore();
 }
 
-function drawPhoneChat(ctx,chat,elapsed,w,h){
+function drawChatTyping(ctx,y,opacity,time,compact){
+  ctx.save();
+  ctx.globalAlpha*=opacity;
+  ctx.translate(chatPadding,y);
+  ctx.font=compact?'570 34px system-ui, sans-serif':'570 25px system-ui, sans-serif';
+  const label='sedang mengetik';
+  const dots=ctx.measureText(label).width+31;
+  fillRound(ctx,0,0,dots+60,typingHeight,18,'#293a40');
+  ctx.fillStyle='#b7d9cc';
+  ctx.fillText(label,16,36);
+  const alpha=ctx.globalAlpha;
+  for(let dot=0;dot<3;dot++){
+    const phase=.5+.5*Math.sin(time*9-dot*1.05);
+    ctx.globalAlpha=alpha*(.42+.58*phase);
+    ctx.beginPath();
+    ctx.arc(dots+dot*14,30-phase*4,3.6,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawPhoneChat(ctx,chat,elapsed,w,h,compact){
   const duration=chat.duration??PHONE_CHAT_DURATION;
   const local=elapsed-chat.showAt;
   if(local<0||local>=duration) return;
@@ -226,43 +268,85 @@ function drawPhoneChat(ctx,chat,elapsed,w,h){
   ctx.save();
   ctx.textAlign='left';
   ctx.textBaseline='alphabetic';
-  const layout=chatLayout(ctx,chat);
-  const size=w/WIDTH*Math.min(1,650/layout.height);
+  const layout=chatLayout(ctx,chat,compact);
+  const entrances=chat.messages.map(message=>messageEntrance(message,local));
+  const typing=chat.typing?timedEnvelope(local,chat.typing,.10,.12):0;
+  const third=compact?chat.messages[2]:undefined;
+  // Retire the top row just before the incoming bubble, keeping the animation to two visible messages.
+  const reflowDuration=Math.min(.16,third?.at??0);
+  const retire=third?(reflowDuration?smoothChat(1+(local-third.at)/reflowDuration):1):0;
+  const shift=(layout.messages[0].h+chatGap)*retire;
+  let height=layout.height;
+  let typingTop=0;
+  if(compact||chat.typing||chat.messages.some(message=>message.history===true)){
+    let bottom=chatHeader+19;
+    for(const [index,box] of layout.messages.entries()){
+      if(index===0&&retire===1) continue;
+      bottom+=Math.max(0,box.y-shift+box.h+10*(1-entrances[index])-bottom)*entrances[index];
+    }
+    typingTop=bottom+chatGap;
+    height=bottom+chatPadding+(chatGap+typingHeight)*typing;
+  }
+  const maxHeight=layout.height+(chat.typing?chatGap+typingHeight:0);
+  const size=w/WIDTH*Math.min(1,650/maxHeight)*(compact?.68:1);
   const pop=.91+.09*entering+.115*Math.sin(Math.PI*entering)*(1-entering*.5);
   const factor=size*pop;
   const left=(safe.left+safe.right)*w/2;
   ctx.globalAlpha*=opacity;
-  ctx.translate(left+w*.38*swipe,h*(.103+.041*(1-smoothChat(entering))-.032*swipe));
-  ctx.rotate(swipe*.07);
+  if(compact) ctx.translate(w*(safe.left+.012-.007*swipe),h*(.119+.025*(1-smoothChat(entering))));
+  else ctx.translate(left+w*.38*swipe,h*(.103+.041*(1-smoothChat(entering))-.032*swipe));
+  ctx.rotate(swipe*(compact?-.04:.07));
   ctx.scale(factor,factor);
-  ctx.translate(-chatWidth/2,0);
+  if(!compact) ctx.translate(-chatWidth/2,0);
   ctx.shadowColor='#000a';
   ctx.shadowBlur=25*size;
   ctx.shadowOffsetY=13*size;
-  fillRound(ctx,-1,-1,chatWidth+2,layout.height+2,30,'#4b6468');
+  fillRound(ctx,-1,-1,chatWidth+2,height+2,30,'#4b6468');
   ctx.shadowColor='transparent';
   ctx.beginPath();
-  ctx.roundRect(0,0,chatWidth,layout.height,29);
+  ctx.roundRect(0,0,chatWidth,height,29);
   ctx.clip();
-  const gradient=ctx.createLinearGradient(0,0,0,layout.height);
+  const gradient=ctx.createLinearGradient(0,0,0,height);
   gradient.addColorStop(0,'#18252b');
   gradient.addColorStop(1,'#111d23');
   ctx.fillStyle=gradient;
-  ctx.fillRect(0,0,chatWidth,layout.height);
-  drawChatHeader(ctx);
-  for(const [index,message] of chat.messages.entries()){
-    drawChatMessage(ctx,message,layout.messages[index],local);
+  ctx.fillRect(0,0,chatWidth,height);
+  drawChatHeader(ctx,compact);
+  if(compact){
+    ctx.beginPath();
+    ctx.rect(0,chatHeader,chatWidth,height-chatHeader);
+    ctx.clip();
   }
+  for(const [index,message] of chat.messages.entries()){
+    drawChatMessage(ctx,message,layout.messages[index],layout,entrances[index],compact,shift,index===0?1-retire:1);
+  }
+  if(typing) drawChatTyping(ctx,typingTop,typing,local-chat.typing.at,compact);
   ctx.restore();
 }
 
-export function compose(ctx, stageCanvas, shot, time, subtitles, camera) {
+function drawOverthinkingDim(ctx,dim,elapsed,w,h){
+  const opacity=timedEnvelope(elapsed,dim,.25,.35);
+  if(!opacity) return;
+  ctx.save();
+  ctx.globalAlpha*=opacity;
+  ctx.scale(w,h);
+  const shade=ctx.createRadialGradient(.5,.40,.14,.5,.40,.71);
+  shade.addColorStop(0,'rgba(8,12,23,0)');
+  shade.addColorStop(.49,'rgba(8,12,23,.14)');
+  shade.addColorStop(1,'rgba(5,8,18,.68)');
+  ctx.fillStyle=shade;
+  ctx.fillRect(0,0,1,1);
+  ctx.restore();
+}
+
+export function compose(ctx, stageCanvas, shot, time, subtitles, camera, scene) {
   const {width:w,height:h}=ctx.canvas;
   if(camera==='cam_flashback_office') drawFlashback(ctx,stageCanvas,w,h);
   else ctx.drawImage(stageCanvas,0,0,w,h);
-  if(shot?.phoneChat) drawPhoneChat(ctx,shot.phoneChat,time-shot.start,w,h);
+  const elapsed=shot?time-shot.start:0;
+  if(shot?.overthinkingDim) drawOverthinkingDim(ctx,shot.overthinkingDim,elapsed,w,h);
+  if(shot?.phoneChat) drawPhoneChat(ctx,shot.phoneChat,elapsed,w,h,scene==='trotoar_malam');
   if(!subtitles||!shot?.text.trim()) return;
-  const elapsed=time-shot.start;
   const caption=captionAt(shot,elapsed);
   if(!caption) return;
   const {group,active}=caption;
