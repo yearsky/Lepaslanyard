@@ -3,7 +3,7 @@ import { GLTFLoader } from './vendor/three/GLTFLoader.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 import { animateActor, prepareActor, WALK_PACE } from './actor-motion.mjs';
 import { cast, clamp, getCameraEffectStart, getCameraTransitionDuration, PANTAI_REVEAL_HOLD, textFace } from './episode.mjs';
-import { applyCharacterLook, createBeachReflection, createLobbyReflection, createSceneReflections, createSurfaceGrain } from './cinema-look.mjs';
+import { applyCharacterLook, createBeachReflection, createLobbyReflection, createNightWardrobe, createSceneReflections, createSurfaceGrain } from './cinema-look.mjs';
 import { createMinimarket, minimarketSeating, minimarketTable } from './minimarket.mjs';
 import { createOfficeLobby, lobbyCast } from './office-lobby.mjs';
 import { createOfficeFlashback, flashbackCamera } from './office-flashback.mjs';
@@ -1127,6 +1127,7 @@ export async function createStage() {
   const camera=new THREE.PerspectiveCamera(30,9/16,.15,65);
   const actors={};
   const modelRoots={};
+  const nightWardrobes={};
   const reflectiveCharacterMaterials=[];
   const updateFootContacts=[];
   const loader=new GLTFLoader();
@@ -1191,6 +1192,7 @@ export async function createStage() {
     scene.add(model);
     modelRoots[id]=model;
     reflectiveCharacterMaterials.push(...applyCharacterLook(model,surfaceGrain));
+    nightWardrobes[id]=createNightWardrobe(model,id);
     model.traverse(object=>{
       if(object.isSkinnedMesh){
         object.castShadow=true;object.receiveShadow=true;
@@ -1410,6 +1412,7 @@ export async function createStage() {
       const {x,z,yaw}=positions[id];
       model.position.set(x,0,z);
       model.rotation.y=yaw;
+      nightWardrobes[id](night);
       setVacationWardrobe(actors[id],coastal);
     }
   }
