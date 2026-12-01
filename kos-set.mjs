@@ -90,7 +90,6 @@ function roomMaterials(renderer) {
     textile: surface(0xffffff, .96, weave),
     linen: surface(0xe7decb, .94),
     seam: surface(0xc6b8a5, .96),
-    olive: surface(0x63816c, .82),
     metal: new THREE.MeshStandardMaterial({color:0x353630, roughness:.48, metalness:.48}),
     warmPaint: surface(0xcfb790),
     offwhite: surface(0xe5dcca),
@@ -205,49 +204,58 @@ function addWindow(root, materials, renderer) {
 }
 
 function addBed(root, materials) {
-  const x = -1.055, z = -1.026, w = 1.105, d = 1.99;
-  box(root, w + .06, .22, .073, materials.wood, x, .49, z - d / 2 - .025, .018);
-  box(root, w + .04, .10, d + .035, materials.darkWood, x, .29, z, .019);
-  for (const dx of [-.48, .48]) {
-    for (const dz of [-.89, .89]) box(root, .064, .28, .064, materials.darkWood, x + dx, .14, z + dz, .007);
+  const w = 1.19, d = 2.02, z = -1.065;
+  const headboardZ = -2.13;
+  box(root, w + .065, .66, .070, materials.wood, 0, .78, headboardZ, .021);
+  for (const x of [-.58, .58]) {
+    box(root, .062, .84, .081, materials.wood, x, .699, headboardZ, .008);
   }
-  box(root, w, .16, d, materials.linen, x, .404, z, .039);
-  box(root, w + .002, .024, d + .002, materials.seam, x, .381, z, .010);
-  const pillow = addMesh(root, new THREE.SphereGeometry(1, 30, 18), materials.linen,
-    x, .517, z - .699);
-  pillow.scale.set(.437, .075, .263);
-  pillow.rotation.y = -.065;
-  // Fold the quilt over the long edges and foot of the mattress.
-  const quiltGeometry = new THREE.PlaneGeometry(w + .10, 1.55, 34, 42);
+  box(root, w + .10, .031, .083, materials.wood, 0, 1.126, headboardZ, .010);
+  box(root, w + .037, .106, d + .035, materials.darkWood, 0, .284, z, .019);
+  for (const x of [-.53, .53]) {
+    for (const dz of [-.95, .90]) box(root, .067, .270, .067, materials.darkWood, x, .138, z + dz, .007);
+  }
+  box(root, w, .163, d, materials.linen, 0, .4185, z, .038);
+  box(root, w + .002, .018, d + .002, materials.seam, 0, .394, z, .007);
+  const bolster = addMesh(root, new THREE.SphereGeometry(1, 32, 22), materials.linen, 0, .747, -1.855);
+  bolster.scale.set(.463, .269, .120);
+  bolster.rotation.set(-.38, .016, -.035);
+  const cushion = addMesh(root, new THREE.SphereGeometry(1, 28, 16), materials.offwhite, 0, .543, -1.88);
+  cushion.scale.set(.495, .071, .190);
+
+  // Keep the center of the quilt level for the body and phone, and fold the edges over the mattress.
+  const quiltLength = 1.59;
+  const quiltGeometry = new THREE.PlaneGeometry(w + .10, quiltLength, 36, 46);
   quiltGeometry.rotateX(-Math.PI / 2);
   const p = quiltGeometry.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const px = p.getX(i), pz = p.getZ(i);
-    const overhang = THREE.MathUtils.smoothstep(Math.abs(px), .52, .60);
-    const foot = THREE.MathUtils.smoothstep(pz, .72, .775);
-    const folds = .005 * Math.sin(px * 25 + pz * 4) + .004 * Math.sin(pz * 17 - px * 3);
+    const overhang = THREE.MathUtils.smoothstep(Math.abs(px), .577, .645);
+    const foot = THREE.MathUtils.smoothstep(pz, .755, .795);
+    const foldAmount = .0013 + .004 * THREE.MathUtils.smoothstep(Math.abs(px), .39, .57);
+    const folds = foldAmount * (.6 * Math.sin(px * 25 + pz * 4) + .4 * Math.sin(pz * 17 - px * 3));
     p.setY(i, folds - .111 * overhang - .058 * foot);
   }
   quiltGeometry.computeVertexNormals();
   const quilt = materials.textile;
   quilt.side = THREE.DoubleSide;
-  addMesh(root, quiltGeometry, quilt, x, .506, z + .244);
-  box(root, .41, .18, .34, materials.terracotta, x + .12, .100, z + .45, .020);
+  addMesh(root, quiltGeometry, quilt, 0, .506, -.825);
+  box(root, .41, .18, .34, materials.terracotta, -.18, .100, z + .59, .020);
 }
 
 function addDesk(root, materials) {
-  const x = .70, z = .625;
-  box(root, 1.16, .045, .590, materials.wood, x, .6975, z, .013);
-  box(root, 1.08, .080, .515, materials.darkWood, x + .024, .645, z + .017, .010);
-  for (const xx of [.34, 1.19]) {
-    for (const zz of [.395, .854]) box(root, .050, .650, .052, materials.wood, xx, .326, zz, .007);
-    box(root, .04, .045, .49, materials.darkWood, xx, .258, .625, .006);
+  const x = .99, z = -1.69;
+  box(root, .676, .045, .548, materials.wood, x, .6975, z, .013);
+  box(root, .613, .080, .479, materials.darkWood, x, .645, z, .010);
+  for (const xx of [x - .26, x + .26]) {
+    for (const zz of [z - .196, z + .196]) box(root, .050, .650, .052, materials.wood, xx, .326, zz, .007);
+    box(root, .040, .045, .428, materials.darkWood, xx, .258, z, .006);
   }
-  const notebook = box(root, .19, .019, .125, materials.binding, .96, .733, .54, .005);
-  const pages = box(root, .178, .010, .118, materials.paper, .96, .736, .543, .003);
+  const notebook = box(root, .19, .019, .125, materials.binding, x + .15, .733, z + .07, .005);
+  const pages = box(root, .178, .010, .118, materials.paper, x + .15, .736, z + .073, .003);
   notebook.rotation.y = pages.rotation.y = -.19;
-  rod(root, [.91,.745,.60], [1.061,.745,.623], .0032, materials.metal);
-  const lampX = .48, lampZ = .56;
+  rod(root, [x + .095,.745,z + .13], [x + .246,.745,z + .153], .0032, materials.metal);
+  const lampX = x - .175, lampZ = z - .050;
   addMesh(root, new THREE.CylinderGeometry(.072, .083, .019, 26), materials.metal, lampX,
     .731, lampZ);
   rod(root, [lampX,.74,lampZ], [lampX,.936,lampZ], .012, materials.metal);
@@ -266,17 +274,6 @@ function addDesk(root, materials) {
   const practical = new THREE.PointLight(0xffbc78, .9, 2.4, 2);
   practical.position.set(shadeX + .009, .963, shadeZ);
   root.add(practical);
-}
-
-function addStool(root, materials) {
-  const z = .08;
-  box(root, .44, .047, .414, materials.darkWood, 0, .405, z, .018);
-  box(root, .434, .053, .410, materials.olive, 0, .430, z, .021);
-  for (const x of [-.16, .16]) {
-    for (const zz of [-.15, .15]) rod(root,
-      [x * 1.12,.014,z + zz * 1.12], [x,.409,z + zz], .025, materials.darkWood, .021);
-  }
-  box(root, .35, .035, .032, materials.darkWood, 0, .153, z + .16, .006);
 }
 
 export function createKosBima(renderer) {
@@ -298,14 +295,15 @@ export function createKosBima(renderer) {
   addWindow(root, materials, renderer);
   addBed(root, materials);
   addDesk(root, materials);
-  addStool(root, materials);
+  const bedCamera = {p:[12.97,1.90,.99],target:[13.95,1.167,-1.20],fov:45};
   return {
     root,
-    cast:{bima:{x:roomOffset,z:.08,yaw:0}},
+    cast:{bima:{x:roomOffset,z:-1.48,yaw:0}},
     cameras:{
-      cam_bima:{p:[14.50,1.42,2.57],target:[13.94,1.347,.10],fov:45},
-      cam_wide:{p:[14.19,1.46,2.58],target:[13.97,1.015,.12],fov:48},
+      cam_bima:bedCamera,
+      cam_wide:{p:[12.63,1.92,1.55],target:[14.08,.91,-1.08],fov:45},
     },
-    sadCamera:{p:[14.02,1.44,2.45],target:[13.84,1.400,.10],fov:44},
+    bedCamera,
+    sadCamera:{p:[13.84,1.48,.90],target:[13.91,1.366,-1.47],fov:42},
   };
 }

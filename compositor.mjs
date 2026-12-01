@@ -382,6 +382,29 @@ function drawBankText(ctx,text,x,y,maxWidth,weight,size,color){
   ctx.fillText(text,x,y);
 }
 
+function drawSalaryNotice(ctx,notice,elapsed,w,h){
+  const time=elapsed+1e-7;
+  if(time<notice.showAt||time>=notice.hideAt) return;
+  const enter=smoothChat((time-notice.showAt)/.16);
+  const exit=smoothChat((notice.hideAt-time)/.20);
+  const scale=w/WIDTH;
+  const width=572,height=88;
+  ctx.save();
+  ctx.translate(w*(safe.left+.012),h*.119-12*scale*(1-enter));
+  ctx.scale(scale,scale);
+  ctx.globalAlpha*=exit*(.65+.35*enter);
+  ctx.shadowColor='#02090dbc';
+  ctx.shadowBlur=20*scale;
+  ctx.shadowOffsetY=8*scale;
+  fillRound(ctx,0,0,width,height,22,'#213746');
+  ctx.shadowColor='transparent';
+  fillRound(ctx,1,1,width-2,height-2,21,'#172932');
+  ctx.textAlign='left';
+  ctx.textBaseline='middle';
+  drawBankText(ctx,'+ '+rupiah(notice.amount)+' · '+notice.label,25,height/2,width-50,760,37,'#a2edc0');
+  ctx.restore();
+}
+
 function drawBankTracker(ctx,tracker,elapsed,w,h){
   // Cross decimal cues such as 13.00 - 8.20 on their exact export frame.
   const cueTime=elapsed+1e-7;
@@ -461,6 +484,7 @@ export function compose(ctx, stageCanvas, shot, time, subtitles, camera, scene) 
   else if(sadness) drawSadSpotlight(ctx,stageCanvas,w,h,sadness);
   else ctx.drawImage(stageCanvas,0,0,w,h);
   if(shot?.overthinkingDim) drawOverthinkingDim(ctx,shot.overthinkingDim,elapsed,w,h);
+  if(shot?.salaryNotice) drawSalaryNotice(ctx,shot.salaryNotice,elapsed,w,h);
   if(shot?.bankTracker) drawBankTracker(ctx,shot.bankTracker,elapsed,w,h);
   if(shot?.phoneChat) drawPhoneChat(ctx,shot.phoneChat,elapsed,w,h,scene==='trotoar_malam');
   if(!subtitles||!shot?.text.trim()) return;
@@ -483,7 +507,8 @@ export function compose(ctx, stageCanvas, shot, time, subtitles, camera, scene) 
   const pop=clamp((elapsed-group.start)/.20);
   // A fast overshoot settles in six exported frames.
   const scale=.82+.18*pop+.30*Math.sin(Math.PI*pop)*(1-pop*.55);
-  const kosOpening=scene==='kos_bima'&&shot.speaker==='bima'&&shot.bodyGesture==='eager_lean';
+  const kosOpening=scene==='kos_bima'&&shot.speaker==='bima'&&
+    (shot.bodyGesture==='eager_lean'||shot.bodyGesture==='bed_pickup_phone');
   const captionY=shot.camera==='cam_wide'?.767:kosOpening?.710:.735;
   ctx.save();
   ctx.translate(w*(safe.left+safe.right)/2,h*captionY);

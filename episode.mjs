@@ -19,7 +19,7 @@ export const presets = {
   Devastated: { frown:.92, browUp:.72, squint:.45, lookDown:.55 },
 };
 export const motions = ['still','tired_shake','eager_nod','sarcastic_tilt','deadpan_turn'];
-export const gestures = ['idle','tired_explain','sarcastic_quotes','deadpan_chill','eager_lean','shock_freeze','laugh_chuckle','small_chuckle','phone_parno','stop_facepalm','sad_slump'];
+export const gestures = ['idle','tired_explain','sarcastic_quotes','deadpan_chill','eager_lean','shock_freeze','laugh_chuckle','small_chuckle','phone_parno','stop_facepalm','sad_slump','bed_pickup_phone'];
 export const sfxNames = ['none','whoosh','vine_boom','record_scratch','ding','pop_accent','question_boing','outro_chime','laugh_chuckle','chakszzz','soft_chuckle','wa_ting','sad_chord','cash_drain'];
 export const cameraEffects = ['none','slow_push','punch_zoom','micro_shake','pull_back','establishing_zoom','pantai_reveal','sad_spotlight'];
 const transitionDefaults = {pull_back:1.28, establishing_zoom:3.4, pantai_reveal:4};
@@ -105,6 +105,7 @@ export function validateEpisode(input) {
     check(Object.hasOwn(presets,s.expression) && motions.includes(s.headMotion), 'expression atau headMotion tidak dikenal.');
     check(typeof s.text === 'string' && s.text.length <= 1800, 'text harus berupa string (maksimal 1800 karakter).');
     check(s.bodyGesture === undefined || gestures.includes(s.bodyGesture), 'bodyGesture tidak dikenal.');
+    check(s.bodyGesture!=='bed_pickup_phone'||scene==='kos_bima', 'bed_pickup_phone perlu Kamar Kos Bima.');
     check(s.cameraEffect === undefined || cameraEffects.includes(s.cameraEffect), 'cameraEffect tidak dikenal.');
     const cameraScene=cameraScenes[s.camera];
     check(!cameraScene||scene===cameraScene,s.camera+' perlu scene '+cameraScene+'.');
@@ -169,6 +170,13 @@ export function validateEpisode(input) {
       }
     }
     if(s.bankTracker!==undefined) validateBankTracker(s.bankTracker,s.end-s.start,check);
+    if(s.salaryNotice!==undefined){
+      const notice=s.salaryNotice;
+      check(notice&&Number.isFinite(notice.showAt)&&notice.showAt>=0&&Number.isFinite(notice.hideAt)&&
+        notice.hideAt>notice.showAt&&notice.hideAt<=s.end-s.start&&Number.isSafeInteger(notice.amount)&&notice.amount>0&&
+        typeof notice.label==='string'&&notice.label.trim()&&notice.label.length<=40&&!/[\r\n]/.test(notice.label),
+        'salaryNotice perlu jumlah rupiah positif, label pendek, serta showAt dan hideAt di dalam shot.');
+    }
     if(s.hiddenCast!==undefined){
       check(Array.isArray(s.hiddenCast)&&s.hiddenCast.every(id=>typeof id==='string'&&Object.hasOwn(cast,id))&&
         new Set(s.hiddenCast).size===s.hiddenCast.length, 'hiddenCast perlu daftar karakter unik.');
@@ -280,7 +288,9 @@ function speechTrack(shot) {
     }
   }
   const duration=shot.end-shot.start;
-  const lead=Math.min(.075,duration*.08), tail=Math.min(.10,duration*.10);
+  const dialogueStart=shot.bodyGesture==='bed_pickup_phone'?shot.wordTimings?.[0]??0:0;
+  const lead=Math.max(dialogueStart,Math.min(.075,duration*.08));
+  const tail=Math.min(.10,duration*.10,(duration-lead)*.5);
   const total=units.reduce((sum,unit)=>sum+unit.beats,0);
   const secondPerBeat=(duration-lead-tail)/(total||1);
   let cursor=lead;

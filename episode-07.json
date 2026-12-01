@@ -4,10 +4,11 @@
   "wardrobe": "casual_friday",
   "duration": 44.0,
   "shots": [
-    {"id":"01","start":0,"end":3.8,"scene":"kos_bima","speaker":"bima","camera":"cam_bima","cameraEffect":"slow_push","expression":"Antusias","headMotion":"eager_nod","bodyGesture":"eager_lean","sfx":"ding","text":"Akhirnya tanggal gajian! Baru jam sepuluh pagi, tujuh juta udah masuk rekening!","voiceFile":"vo/episode-07/01-bima.mp3",
-      "bankTracker":{"initialBalance":7000000,"startLabel":"10:00 WIB"}
+    {"id":"01","start":0,"end":4.4,"scene":"kos_bima","speaker":"bima","camera":"cam_bima","cameraEffect":"slow_push","expression":"Antusias","headMotion":"eager_nod","bodyGesture":"bed_pickup_phone","sfx":"ding","text":"Akhirnya tanggal gajian! Baru jam sepuluh pagi, tujuh juta udah masuk rekening!","voiceFile":"vo/episode-07/01-bima.mp3",
+      "wordTimings":[1.18,1.52,1.82,2.15,2.35,2.55,2.81,3.10,3.34,3.57,3.76,3.99],
+      "salaryNotice":{"showAt":1,"hideAt":3.8,"amount":7000000,"label":"Gaji Bulanan"}
     },
-    {"id":"02","start":3.8,"end":14.5,"scene":"kos_bima","speaker":"bima","camera":"cam_bima","cameraEffect":"sad_spotlight","effectAt":0,"expression":"Devastated","headMotion":"tired_shake","bodyGesture":"sad_slump","sfx":"sad_chord","sfxCues":[{"name":"cash_drain","at":4.8}],"bgmMute":true,"text":"Eh bentar... bayar kosan... transfer orang tua... cicilan sama tagihan... kok jam dua belas siang langsung sisa dua puluh tiga ribu empat ratus?!","voiceFile":"vo/episode-07/02-bima.mp3",
+    {"id":"02","start":4.4,"end":14.5,"scene":"kos_bima","speaker":"bima","camera":"cam_bima","cameraEffect":"sad_spotlight","effectAt":0,"expression":"Devastated","headMotion":"tired_shake","bodyGesture":"sad_slump","sfx":"sad_chord","sfxCues":[{"name":"cash_drain","at":4.8}],"bgmMute":true,"text":"Eh bentar... bayar kosan... transfer orang tua... cicilan sama tagihan... kok jam dua belas siang langsung sisa dua puluh tiga ribu empat ratus?!","voiceFile":"vo/episode-07/02-bima.mp3",
       "bankTracker": {
         "initialBalance": 7000000,
         "startLabel": "10:00 WIB",

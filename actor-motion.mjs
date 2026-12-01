@@ -38,22 +38,6 @@ const headBeats = {
   deadpan_turn: phase => [0, .083 * envelope(phase, .32, .56, .80, 1), .014 * pulse(phase, .75, .19)],
 };
 
-function kosReadingHands(lift, drop = 0) {
-  return {
-    L: {
-      raised: [.184, .751 + lift, .254], raiseWeight: 1,
-      direction: [.11, -.048, .992], directionWeight: 1,
-      elbow: [.210, .726, -.016], curl: [.028, .041, .061, .080, .035],
-      tableRest: true,
-    },
-    R: {
-      phone: { mode: 'kosRead', target: [-.132, .825 - .016 * drop, .268], amount: 1, seated: true },
-      elbow: [-.205, .734, -.038],
-      curl: [-.45, -.72, -.89, -1.08, .24],
-    },
-  };
-}
-
 // Wrist offsets and direction are in actor coordinates, in metres.
 const bodyPoses = {
   tired_explain(phase) {
@@ -190,7 +174,7 @@ const bodyPoses = {
     const drop = smooth(hit, .86, 1.66);
     const shake = (1 - smooth(hit, -.10, 1.18)) * Math.sin(2 * Math.PI * 1.05 * seconds) * entered;
     const leftWrist = id === 'bima' ? [.012, .754, .348] : [.207, .754, .195];
-    const roomHands = scene === 'kos_bima' ? kosReadingHands(0, drop) : null;
+    const roomHands = scene === 'kos_bima' ? bedReadingHands(seconds, drop) : null;
     return {
       spine: [.110 * entered - .023 * inhale + .043 * drop, .018 * entered, .027 * entered],
       chest: [.062 * entered - .045 * inhale + .037 * drop, .011 * shake, .013 * entered],
@@ -395,8 +379,78 @@ const holdPhone = {
   carry: gripOrientation(new THREE.Vector3(.862,.124,-.492),new THREE.Vector3(.02,-.981,.191)),
   read: gripOrientation(new THREE.Vector3(.235,.652,-.721),new THREE.Vector3(-.17,.98,.02)),
   tableRead: gripOrientation(new THREE.Vector3(.134,.883,-.451),new THREE.Vector3(-.15,.98,.03)),
-  kosRead: gripOrientation(new THREE.Vector3(.58, .80, -.13), new THREE.Vector3(.12, .78, .62)),
 };
+
+const bedPhoneFlat = gripOrientation(new THREE.Vector3(0, 1, 0), new THREE.Vector3(.18, 0, 1));
+const bedPhoneRead = gripOrientation(new THREE.Vector3(.27, .68, -.69), new THREE.Vector3(-.08, .95, .24));
+const bedPhoneAtChest = new THREE.Vector3(-.108, 1.004, .052);
+const bedGripRotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), .73);
+const bedGripOffset = new THREE.Vector3(.033, .173, -.1975).applyQuaternion(bedGripRotation);
+const bedGripCurl = [.19, .37, .39, .43, .15];
+
+export const bedPhonePickup = {
+  at: .52, liftEnd: 1.2, scale: .52,
+  position: [-.307, .516, .015], quaternion: bedPhoneFlat.toArray(),
+  offset: bedGripOffset.toArray(),
+};
+
+export function bedPhoneMount() {
+  return { offset: bedPhonePickup.offset, quaternion: bedGripRotation.toArray() };
+}
+
+function phoneInHand(center, orientation) {
+  // Solve from the prop center so the same edge grip survives the handoff and lift.
+  const rotation = orientation.clone().multiply(bedGripRotation.clone().invert());
+  const target = center.clone().addScaledVector(bedGripOffset.clone().applyQuaternion(rotation), -bedPhonePickup.scale);
+  return { rotation, target };
+}
+
+const bedRestHand = {
+  raised: [.175, .739, .098], raiseWeight: 1,
+  direction: [-.12, -.14, .98], directionWeight: 1,
+  elbow: [.244, .695, -.308], curl: [.035, .054, .065, .084, .044],
+};
+
+function bedWarmRight(seconds) {
+  const { at, liftEnd } = bedPhonePickup;
+  const reach = smooth(seconds, 0, at);
+  const lift = smooth(seconds, at, liftEnd);
+  const center = new THREE.Vector3().fromArray(bedPhonePickup.position).lerp(bedPhoneAtChest, lift);
+  center.y += .070 * Math.sin(Math.PI * lift);
+  const orientation = bedPhoneFlat.clone().slerp(bedPhoneRead, lift);
+  const hand = phoneInHand(center, orientation);
+  if (reach < 1) {
+    const start = new THREE.Vector3(-.178, .754, .104);
+    hand.target.lerp(start, 1 - reach);
+    hand.target.y += .064 * Math.sin(Math.PI * reach);
+  }
+  return {
+    phone: { target: hand.target.toArray(), rotation: hand.rotation, amount: 1, seated: true, exact: true },
+    elbow: [-.339 + .098 * lift, .668 + .052 * lift, -.291],
+    curl: bedGripCurl,
+  };
+}
+
+function bedReadingHands(seconds, drop) {
+  const brace = smooth(seconds, .02, .82);
+  const center = bedPhoneAtChest.clone();
+  center.y -= .018 * drop;
+  const hand = phoneInHand(center, bedPhoneRead);
+  const support = [center.x + .104, center.y - .069, center.z - .026];
+  return {
+    L: {
+      raised: blendAxes(bedRestHand.raised, support, brace), raiseWeight: 1,
+      direction: blendAxes(bedRestHand.direction, [-.81, .34, .47], brace), directionWeight: 1,
+      elbow: [.247, .697, -.273],
+      curl: bedRestHand.curl.map((angle, i) => lerp(angle, [.21, .29, .37, .42, .22][i], brace)),
+    },
+    R: {
+      phone: { target: hand.target.toArray(), rotation: hand.rotation, amount: 1, seated: true, exact: true },
+      elbow: [-.241, .720, -.291], curl: bedGripCurl,
+    },
+  };
+}
+
 const foreheadPalm = gripOrientation(new THREE.Vector3(-.39,-.11,-.914),new THREE.Vector3(-.26,.963,-.016));
 
 function phoneTarget(arm, stance, move, work){
@@ -412,7 +466,7 @@ function phoneTarget(arm, stance, move, work){
   work.target.fromArray(gesture.target);
   work.target.y += stance?.lift ?? 0;
   work.wrist.lerp(work.target, gesture.amount);
-  work.turn.slerp(holdPhone[gesture.mode], gesture.amount);
+  work.turn.slerp(gesture.rotation ?? holdPhone[gesture.mode], gesture.amount);
 }
 
 function raisePalmToForehead(actor, arm, gesture, work){
@@ -514,7 +568,7 @@ function poseArm(arm, move, actor, stance, priorMove, blend) {
     const rest=work.pole.toArray();
     work.pole.fromArray(blendAxes(priorMove?.elbow??rest,move?.elbow??rest,blend));
   }
-  bendLimb(arm.upper, arm.forearm, arm.hand, arm.humerus, arm.ulna, actor, .026 * moving);
+  bendLimb(arm.upper, arm.forearm, arm.hand, arm.humerus, arm.ulna, actor, move?.phone?.exact ? 0 : .026 * moving);
   orientInModel(arm.hand, work.palm, work);
   arm.fingers.forEach((finger, index) => {
     if (!finger) return;
@@ -591,6 +645,39 @@ function resetLegs(actor) {
 function softMin(a, b, width) {
   const overlap = Math.max(0, width - Math.abs(a - b));
   return Math.min(a, b) - overlap * overlap / (4 * width);
+}
+
+function reclineOnBed(actor) {
+  actor.legsRetargeted = true;
+  refreshModelSpace(actor);
+  const { work, joints } = actor;
+  const pelvisHeight = .659;
+  const mattress = .506;
+  const lift = pelvisHeight - actor.hipsCenter.y;
+  work.translation.set(0, lift, 0).applyQuaternion(actor.hipsModelToParent).divideScalar(actor.hipsParentScale);
+  joints.Hips.bone.position.copy(actor.hipsRestPosition).add(work.translation);
+  rotateJoint(joints.Hips, -.644, 0, -.027, work);
+
+  for (const side of sides) {
+    const leg = actor.legs[side];
+    const sign = side === 'L' ? 1 : -1;
+    leg.thigh.quaternion.copy(leg.thighRest);
+    leg.shin.quaternion.copy(leg.shinRest);
+    const footPitch = -1.05 + .065 * sign;
+    const ankleX = sign * .129;
+    const ankleY = mattress + outsoleHeight(footPitch);
+    leg.thigh.getWorldPosition(work.upper).applyMatrix4(work.modelInverse);
+    const kneeAngle = THREE.MathUtils.degToRad(13 + sign);
+    const reachSquared = leg.upperLength ** 2 + leg.lowerLength ** 2
+      + 2 * leg.upperLength * leg.lowerLength * Math.cos(kneeAngle);
+    const forward = Math.sqrt(reachSquared - (ankleX - work.upper.x) ** 2 - (ankleY - work.upper.y) ** 2);
+    work.wrist.set(ankleX, ankleY, work.upper.z + forward);
+    work.pole.set(sign * .153, pelvisHeight + .34, work.upper.z + .29);
+    bendLimb(leg.thigh, leg.shin, leg.foot, leg.upperLength, leg.lowerLength, actor);
+    work.euler.set(footPitch, sign * .12, 0, 'YXZ');
+    work.turn.setFromEuler(work.euler).multiply(leg.footModelRest);
+    orientInModel(leg.foot, work.turn, work);
+  }
 }
 
 function plantLegs(actor, feet, hipY, sway, pitch, yaw, tilt, seat = 0) {
@@ -810,11 +897,21 @@ function shotMotion(shot, id, resting, time, scene) {
       curl:[.08,.12,.17,.22,.12],
     };
   }
-  if (scene === 'kos_bima' && id === 'bima' && gesture === 'eager_lean') {
-    const lift = .012 * pulse(phase, .42, .17) + .006 * pulse(phase, .65, .13);
-    pose.handsAtTable = true;
-    pose.phoneReadEyes = .43;
-    Object.assign(pose, kosReadingHands(lift));
+  if (scene === 'kos_bima' && id === 'bima') {
+    if (gesture === 'bed_pickup_phone' || gesture === 'eager_lean') {
+      const reachTime = gesture === 'bed_pickup_phone' ? seconds : bedPhonePickup.liftEnd;
+      const reaching = envelope(reachTime, 0, .35, .59, 1.05);
+      pose.spine = [.161 * reaching, -.095 * reaching, -.072 * reaching];
+      pose.chest = [.025 * reaching, -.050 * reaching, 0];
+      pose.head = [.275 + .12 * reaching, -.13 * reaching, .014 * reaching];
+      pose.L = bedRestHand;
+      pose.R = bedWarmRight(reachTime);
+      pose.rightShoulderYaw = -.12 * reaching;
+      pose.handsAtTable = true;
+      pose.phoneReadEyes = .50;
+    } else if (gesture === 'sad_slump') {
+      pose.head[0] += .275;
+    }
   }
   const preset = shot?.reactions?.[id] ?? (focal ? shot.expression : resting);
   const head = focal ? (headBeats[shot.headMotion] ?? headBeats.still)(phase) : neutral;
@@ -961,7 +1058,8 @@ export function animateActor(actor, id, shot, time, voice, seed, scene = 'warkop
       : scene === 'trotoar_malam' ? nighttimeWalk(actor, id, sceneTime, walkState)
         : scene === 'lobby_kantor' ? lobbyStand(actor, id, sceneTime)
           : null;
-  if (!stance) resetLegs(actor);
+  if (scene === 'kos_bima' && id === 'bima') reclineOnBed(actor);
+  else if (!stance) resetLegs(actor);
   const headMotion = prior ? blendAxes(prior.head, head, blend) : head;
   applyBody(actor, seatedPostures[id], pose, headMotion, glanceYaw, time, seed, stance, prior?.pose, blend);
   tiltSadBrows(actor,lerp(prior?.pose.sadEyes?.innerBrow ?? 0,pose.sadEyes?.innerBrow ?? 0,blend));

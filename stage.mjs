@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/three/GLTFLoader.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
-import { animateActor, prepareActor, WALK_PACE } from './actor-motion.mjs';
+import { animateActor, bedPhoneMount, bedPhonePickup, prepareActor, WALK_PACE } from './actor-motion.mjs';
 import { cast, clamp, getCameraEffectStart, getCameraTransitionDuration, getSadReactionStart, PANTAI_REVEAL_HOLD, textFace } from './episode.mjs';
 import { applyCharacterLook, createBeachReflection, createLobbyReflection, createNightWardrobe, createSceneReflections, createSurfaceGrain } from './cinema-look.mjs';
 import { createMinimarket, minimarketSeating, minimarketTable } from './minimarket.mjs';
@@ -1033,6 +1033,10 @@ export function sampleNightWalk(shots,time){
 const defaultPhoneMount=new THREE.Vector3(-.019,.138,.055);
 const kosPhoneMount=new THREE.Vector3(.009,.138,.068);
 
+function isBedPickup(sceneName,shot){
+  return sceneName==='kos_bima'&&shot?.speaker==='bima'&&shot.bodyGesture==='bed_pickup_phone';
+}
+
 function attachPhone(actor){
   const phone=new THREE.Group();
   phone.name=actor.config.name+' Smartphone';
@@ -1310,6 +1314,7 @@ export async function createStage() {
   let nightFootContacts;
   let kos;
   let applyKosSpotlight;
+  let bedPhone;
   const phones={};
   function setWardrobe(sceneName,wardrobe){
     const style=wardrobe==='casual_friday'?'friday':sceneName==='pantai'?'vacation':sceneName==='trotoar_malam'?'night':'regular';
@@ -1496,12 +1501,48 @@ export async function createStage() {
     }
   }
 
-  function showPhone(id,visible,intensity,mount=defaultPhoneMount){
+  function showPhone(id,visible,intensity,mount=defaultPhoneMount,pickupMount,lift=1){
     if(visible&&!phones[id]) phones[id]=attachPhone(actors[id]);
     if(!phones[id]) return;
-    phones[id].phone.visible=visible;
-    phones[id].phone.position.copy(mount);
-    phones[id].light.intensity=intensity;
+    const {phone,light}=phones[id];
+    phone.visible=visible;
+    if(pickupMount){
+      phone.position.fromArray(pickupMount.offset);
+      phone.quaternion.fromArray(pickupMount.quaternion);
+    }else{
+      phone.position.copy(mount);
+      phone.quaternion.identity();
+    }
+    light.intensity=intensity;
+    light.position.z=THREE.MathUtils.lerp(.043,.017,lift);
+    light.distance=THREE.MathUtils.lerp(.38,.75,lift);
+  }
+
+  function showBedPhone(visible,elapsed){
+    if(visible&&!bedPhone){
+      const attached=phones.bima??=attachPhone(actors.bima);
+      attached.phone.visible=false;
+      const phone=attached.phone.clone();
+      phone.name='Bima Smartphone on Mattress';
+      phone.position.fromArray(bedPhonePickup.position);
+      phone.quaternion.fromArray(bedPhonePickup.quaternion);
+      phone.scale.setScalar(bedPhonePickup.scale);
+      const screen=phone.getObjectByName('Phone Display');
+      screen.material=screen.material.clone();
+      const light=phone.getObjectByName('Phone Screen Light');
+      light.position.z=.043;
+      light.distance=.38;
+      actors.bima.model.add(phone);
+      bedPhone={phone,screen,light};
+    }
+    if(!bedPhone) return;
+    const {phone,screen,light}=bedPhone;
+    phone.visible=visible;
+    if(!visible) return;
+    // The first notification lights the display, dips, and settles by contact.
+    const wake=1-.66*Math.sin(Math.PI*clamp(elapsed/bedPhonePickup.at))**2;
+    screen.material.color.setScalar(wake);
+    light.intensity=.035*wake;
   }
 
   function stageCast(sceneName,shot,arrival){
@@ -1509,7 +1550,7 @@ export async function createStage() {
     const solo=sceneName==='kos_bima';
     for(const [id,model] of Object.entries(modelRoots)){
       const pose=arrival?.actor===id?arrival:placements[id]??cast[id];
-      model.position.set(pose.x,0,pose.z);
+      model.position.set(pose.x,pose.y??0,pose.z);
       model.rotation.y=pose.yaw;
       const present=arrival?.actor===id?arrival.visible:!shot?.hiddenCast?.includes(id);
       model.visible=present&&(!solo||id==='bima');
@@ -1531,6 +1572,7 @@ export async function createStage() {
     const bimaPhone=sceneName==='warkop'&&cameraName==='cam_bima'&&shot?.speaker==='bima'&&shot.bodyGesture==='sad_slump';
     let angle=presets[cameraName];
     if(kosSad) angle=kos.sadCamera;
+    else if(cameraName==='cam_bima'&&isBedPickup(sceneName,shot)) angle=kos.bedCamera??angle;
     else if(arifSad) angle=walletPortrait?walletAngle:sadArifAngle;
     else if(facepalmChat) angle=facepalmChatAngle;
     else if(bimaPhone) angle=bimaPhoneAngle;
@@ -1567,7 +1609,7 @@ export async function createStage() {
       name:cameraName,
       position:[angle.p[0]+side,angle.p[1]+rise,angle.p[2]],
       target:[angle.target[0]+side*.30+handRoom+.070*eyeShift,
-        angle.target[1]+chatHeadroom+rise*.29+punch*.048-(kosSad?.019:.030)*eyeShift,
+        angle.target[1]+chatHeadroom+rise*.29+punch*.048+(kosSad?.130:-.030)*eyeShift,
         angle.target[2]+.090*eyeShift],
       roll:shake*.012*Math.sin((elapsed-start)*68)+.009*jolt*Math.cos(joltTime*5.3),
       fov:angle.fov+(quotes?10.5:explain?3.0:0),
@@ -1603,9 +1645,16 @@ export async function createStage() {
     lightScene(sadness,Math.max(0,sadElapsed),kosScene?bimaWallet:wallet);
     const night=sceneName==='trotoar_malam';
     showPhone('arif',night||wallet,night?.35:.11+.15*sadness);
+    const bedPickup=isBedPickup(sceneName,shot);
+    const pickupElapsed=bedPickup?time-shot.start:0;
+    const waitingForPickup=bedPickup&&pickupElapsed+1e-7<bedPhonePickup.at;
+    const pickupLift=bedPickup?smooth((pickupElapsed-bedPhonePickup.at)/(bedPhonePickup.liftEnd-bedPhonePickup.at)):1;
     const bimaOpening=kosScene&&shot?.speaker==='bima'&&shot.bodyGesture==='eager_lean';
-    const bimaPhoneIntensity=bimaOpening?.055:kosScene?.12+.16*sadness:.14;
-    showPhone('bima',kosScene||warkopScene&&bimaWallet,bimaPhoneIntensity,kosScene?kosPhoneMount:defaultPhoneMount);
+    const bimaPhoneIntensity=bedPickup?.035+.020*pickupLift:bimaOpening?.055:kosScene?.12+.16*sadness:.14;
+    const pickupMount=bedPickup&&!waitingForPickup?bedPhoneMount(shot,time):undefined;
+    showPhone('bima',kosScene&&!waitingForPickup||warkopScene&&bimaWallet,bimaPhoneIntensity,
+      kosScene?kosPhoneMount:defaultPhoneMount,pickupMount,pickupLift);
+    showBedPhone(waitingForPickup,pickupElapsed);
     const arrival=warkopScene?sampleArrival(shot,time):null;
     stageCast(sceneName,shot,arrival);
     const sameScene=previousScene===sceneName;

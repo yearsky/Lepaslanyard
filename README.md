@@ -85,10 +85,11 @@ Contoh episode pendek:
 - Tambahkan `audioOffset` dalam detik jika file VO per dialog punya bagian awal yang perlu dilewati.
 - Untuk mengarahkan wajah tanpa VO, tambahkan `cues`, misalnya `[{"time":0,"weights":{}},{"time":0.2,"weights":{"mouth_A":0.8}}]`. Waktu cue relatif terhadap awal shot. Gunakan nama kontrol dari `face-rig.mjs` dan bobot 0–1.
 
-- `bodyGesture` menerima `idle`, `tired_explain`, `sarcastic_quotes`, `deadpan_chill`, `eager_lean`, `shock_freeze`, `laugh_chuckle`, `small_chuckle`, atau `sad_slump`. Gunakan `reactionGestures` untuk gestur selain pembicara, misalnya `{"bima":"shock_freeze"}`. Hilangkan isi `text` untuk shot reaksi tanpa subtitle.
+- `bodyGesture` menerima `idle`, `tired_explain`, `sarcastic_quotes`, `deadpan_chill`, `eager_lean`, `shock_freeze`, `laugh_chuckle`, `small_chuckle`, `sad_slump`, atau `bed_pickup_phone`. Gunakan `reactionGestures` untuk gestur selain pembicara, misalnya `{"bima":"shock_freeze"}`. Hilangkan isi `text` untuk shot reaksi tanpa subtitle.
 - `cameraEffect` menerima `none`, `slow_push`, `punch_zoom`, `micro_shake`, `pull_back`, `establishing_zoom`, `pantai_reveal`, atau `sad_spotlight`. `pull_back` bergerak dari frame terakhir shot sebelumnya ke kamera shot saat ini. `establishing_zoom` khusus Minimarket bergerak dari `cam_minimarket_wide` ke kamera shot. `pantai_reveal` mundur perlahan dari `cam_pantai_back` selama 1,8 detik, lalu mengorbit ke kamera tujuan, biasanya pada detik ke-4. Atur durasi transisi dengan `transitionDuration`. `effectAt` menentukan awal efek relatif terhadap awal shot.
 - `wardrobe: "casual_friday"` di tingkat episode memilih baju kasual ketiga karakter. `sad_spotlight` memakai sorot biru, vignette, rintik hujan, dan zoom hingga 1,34× pada shot Arif di Warkop atau Bima di kamar kos. `sad_slump` menurunkan bahu dan mengarahkan tatapan ke HP. Kamera tersentak singkat pada `bankTracker.finalAt`, lalu Arif mendongak dan menghela napas.
 - `hiddenCast` berisi nama karakter yang disembunyikan di sebuah shot. `entrance` pada shot Warkop, misalnya `{"actor":"bima","at":1,"duration":2}`, membuat Bima masuk dari kanan dan duduk. `at` dihitung dari awal shot, sedangkan `duration` mengatur lama aksi masuk.
+- `bed_pickup_phone` membuat Bima meraih HP saat bersandar di ranjang. `salaryNotice` menampilkan jumlah gaji dan label dengan `amount`, `label`, `showAt`, serta `hideAt` relatif terhadap awal shot.
 - `bankTracker` menampilkan mutasi rekening di kiri atas. Isi `initialBalance` dengan saldo awal dalam rupiah, lalu `transactions` dengan daftar `{ "at": 1.2, "amount": 1850000, "label": "Bayar Kosan" }`. `at` dan `finalAt` adalah detik relatif terhadap awal shot. `startLabel`, `endLabel`, dan `finalNote` mengatur waktu dan catatan yang terlihat. Untuk kartu gaji masuk saja, isi `initialBalance` dan `startLabel`. Gunakan `sad_chord` sebagai SFX pembuka dan `cash_drain` di `sfxCues` untuk menandai perubahan akhir.
 - `phoneChat` menampilkan percakapan di bagian atas frame. `showAt` dihitung dari awal shot, `duration` memiliki nilai bawaan 3,8 detik, dan `messages` memuat hingga tiga pesan. Waktu `at` pada pesan dihitung dari `showAt`. Tiap pesan perlu `text` dan dapat menyertakan `time` berformat `HH:MM` serta `attachment` untuk nama berkas. Awali daftar dengan pesan `history: true` dan `at: 0` untuk memuat riwayat. SFX otomatis memainkan `wa_ting` untuk pesan baru. Tambahkan `typing` dengan `at` dan `duration` relatif terhadap awal kartu untuk indikator mengetik.
 - `phone_parno` dan `stop_facepalm` mengarahkan gestur HP Arif di Trotoar Malam. `walkStop` berisi `at` relatif terhadap awal shot dan `hold` dalam detik. Jeda dapat berlanjut melewati cut, seperti di akhir Shot 07 Episode 06. `overthinkingDim` menerima `at` dan `duration` relatif terhadap shot untuk vignette tegang.
@@ -102,6 +103,8 @@ Contoh episode pendek:
 - Episode lama tetap dapat dimuat. Tanpa `bodyGesture`, karakter bernapas saat duduk atau mengayun lengan sambil berjalan, sesuai scene. Tanpa `cameraEffect`, pilih efek pada JSON sesuai kebutuhan.
 
 ## Ekspor ulang model dari Blender
+
+[Buka folder sumber Blender](blender/) untuk proyek karakter yang dapat diedit dan panduan ekspor.
 
 `build.py` adalah sumber prosedural untuk ketiga GLB. Jalankan dari folder studio dengan Blender 4.3 atau yang lebih baru:
 
