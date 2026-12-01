@@ -1030,10 +1030,13 @@ export function sampleNightWalk(shots,time){
   return {time:Math.max(0,time-lost),blend};
 }
 
+const defaultPhoneMount=new THREE.Vector3(-.019,.138,.055);
+const kosPhoneMount=new THREE.Vector3(.009,.138,.068);
+
 function attachPhone(actor){
   const phone=new THREE.Group();
   phone.name=actor.config.name+' Smartphone';
-  phone.position.set(-.019,.138,.055);
+  phone.position.copy(defaultPhoneMount);
   const frame=std(0x252e3b,.31,{metalness:.29});
   const back=std(0x414956,.49);
   const rim=std(0x0e1720,.31);
@@ -1493,10 +1496,11 @@ export async function createStage() {
     }
   }
 
-  function showPhone(id,visible,intensity){
+  function showPhone(id,visible,intensity,mount=defaultPhoneMount){
     if(visible&&!phones[id]) phones[id]=attachPhone(actors[id]);
     if(!phones[id]) return;
     phones[id].phone.visible=visible;
+    phones[id].phone.position.copy(mount);
     phones[id].light.intensity=intensity;
   }
 
@@ -1599,7 +1603,9 @@ export async function createStage() {
     lightScene(sadness,Math.max(0,sadElapsed),kosScene?bimaWallet:wallet);
     const night=sceneName==='trotoar_malam';
     showPhone('arif',night||wallet,night?.35:.11+.15*sadness);
-    showPhone('bima',kosScene||warkopScene&&bimaWallet,kosScene?.12+.16*sadness:.14);
+    const bimaOpening=kosScene&&shot?.speaker==='bima'&&shot.bodyGesture==='eager_lean';
+    const bimaPhoneIntensity=bimaOpening?.055:kosScene?.12+.16*sadness:.14;
+    showPhone('bima',kosScene||warkopScene&&bimaWallet,bimaPhoneIntensity,kosScene?kosPhoneMount:defaultPhoneMount);
     const arrival=warkopScene?sampleArrival(shot,time):null;
     stageCast(sceneName,shot,arrival);
     const sameScene=previousScene===sceneName;

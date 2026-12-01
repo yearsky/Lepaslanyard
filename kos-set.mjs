@@ -263,7 +263,7 @@ function addDesk(root, materials) {
   const glow = addMesh(root, new THREE.SphereGeometry(.025,16,10), bulb, shadeX + .005,
     .979, shadeZ, false);
   glow.scale.y = .67;
-  const practical = new THREE.PointLight(0xffbc78, 2.1, 2.4, 2);
+  const practical = new THREE.PointLight(0xffbc78, .9, 2.4, 2);
   practical.position.set(shadeX + .009, .963, shadeZ);
   root.add(practical);
 }

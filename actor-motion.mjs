@@ -38,6 +38,22 @@ const headBeats = {
   deadpan_turn: phase => [0, .083 * envelope(phase, .32, .56, .80, 1), .014 * pulse(phase, .75, .19)],
 };
 
+function kosReadingHands(lift, drop = 0) {
+  return {
+    L: {
+      raised: [.184, .751 + lift, .254], raiseWeight: 1,
+      direction: [.11, -.048, .992], directionWeight: 1,
+      elbow: [.210, .726, -.016], curl: [.028, .041, .061, .080, .035],
+      tableRest: true,
+    },
+    R: {
+      phone: { mode: 'kosRead', target: [-.132, .825 - .016 * drop, .268], amount: 1, seated: true },
+      elbow: [-.205, .734, -.038],
+      curl: [-.45, -.72, -.89, -1.08, .24],
+    },
+  };
+}
+
 // Wrist offsets and direction are in actor coordinates, in metres.
 const bodyPoses = {
   tired_explain(phase) {
@@ -173,9 +189,8 @@ const bodyPoses = {
     const inhale = envelope(hit, .03, .72, .86, 1.60);
     const drop = smooth(hit, .86, 1.66);
     const shake = (1 - smooth(hit, -.10, 1.18)) * Math.sin(2 * Math.PI * 1.05 * seconds) * entered;
-    const leftWrist = id === 'bima'
-      ? (scene === 'kos_bima' ? [.216, .751, .322] : [.012, .754, .348])
-      : [.207, .754, .195];
+    const leftWrist = id === 'bima' ? [.012, .754, .348] : [.207, .754, .195];
+    const roomHands = scene === 'kos_bima' ? kosReadingHands(0, drop) : null;
     return {
       spine: [.110 * entered - .023 * inhale + .043 * drop, .018 * entered, .027 * entered],
       chest: [.062 * entered - .045 * inhale + .037 * drop, .011 * shake, .013 * entered],
@@ -184,13 +199,13 @@ const bodyPoses = {
       head: [.238 * entered - .456 * blank - .027 * inhale, .065 * shake, .044 * entered - .035 * blank],
       sadEyes: { down: lerp(.77, .035, blank), innerBrow: .115 * (1 - .25 * blank) },
       handsAtTable: true,
-      L: {
+      L: roomHands?.L ?? {
         raised: leftWrist, raiseWeight: 1, direction: [.12, -.044, .992],
         directionWeight: 1, roll: .013, curl: [.043, .050, .050, .065, .060],
         tableRest: true,
         elbow: id==='bima' ? [.41,.995,.068] : undefined,
       },
-      R: {
+      R: roomHands?.R ?? {
         phone: {
           mode: 'tableRead',
           target: id === 'bima' ? [-.162, .855 - .020 * drop, .326] : [-.129, .841 - .026 * drop, .314],
@@ -380,6 +395,7 @@ const holdPhone = {
   carry: gripOrientation(new THREE.Vector3(.862,.124,-.492),new THREE.Vector3(.02,-.981,.191)),
   read: gripOrientation(new THREE.Vector3(.235,.652,-.721),new THREE.Vector3(-.17,.98,.02)),
   tableRead: gripOrientation(new THREE.Vector3(.134,.883,-.451),new THREE.Vector3(-.15,.98,.03)),
+  kosRead: gripOrientation(new THREE.Vector3(.58, .80, -.13), new THREE.Vector3(.12, .78, .62)),
 };
 const foreheadPalm = gripOrientation(new THREE.Vector3(-.39,-.11,-.914),new THREE.Vector3(-.26,.963,-.016));
 
@@ -794,16 +810,11 @@ function shotMotion(shot, id, resting, time, scene) {
       curl:[.08,.12,.17,.22,.12],
     };
   }
-  if(scene === 'kos_bima' && id === 'bima' && gesture === 'eager_lean'){
-    // The free hand can react to the app while the right hand keeps reading it.
-    pose.handsAtTable=true;
-    pose.phoneReadEyes=.43;
-    pose.L.elbow=[.41,.995,.068];
-    pose.R={
-      phone: { mode: 'tableRead', target: [-.150, .862, .316], amount: 1, seated: true },
-      elbow: [-.35,1.04,.055],
-      curl: [.52, .70, .74, .69, .43],
-    };
+  if (scene === 'kos_bima' && id === 'bima' && gesture === 'eager_lean') {
+    const lift = .012 * pulse(phase, .42, .17) + .006 * pulse(phase, .65, .13);
+    pose.handsAtTable = true;
+    pose.phoneReadEyes = .43;
+    Object.assign(pose, kosReadingHands(lift));
   }
   const preset = shot?.reactions?.[id] ?? (focal ? shot.expression : resting);
   const head = focal ? (headBeats[shot.headMotion] ?? headBeats.still)(phase) : neutral;

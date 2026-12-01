@@ -483,8 +483,10 @@ export function compose(ctx, stageCanvas, shot, time, subtitles, camera, scene) 
   const pop=clamp((elapsed-group.start)/.20);
   // A fast overshoot settles in six exported frames.
   const scale=.82+.18*pop+.30*Math.sin(Math.PI*pop)*(1-pop*.55);
+  const kosOpening=scene==='kos_bima'&&shot.speaker==='bima'&&shot.bodyGesture==='eager_lean';
+  const captionY=shot.camera==='cam_wide'?.767:kosOpening?.710:.735;
   ctx.save();
-  ctx.translate(w*(safe.left+safe.right)/2,h*(shot.camera==='cam_wide'?.767:.735));
+  ctx.translate(w*(safe.left+safe.right)/2,h*captionY);
   ctx.scale(scale,scale);
   ctx.textAlign='left';
   ctx.textBaseline='middle';
